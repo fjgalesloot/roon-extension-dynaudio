@@ -4,6 +4,7 @@ const RoonApi = require("node-roon-api");
 const RoonApiVolumeControl = require('node-roon-api-volume-control');
 const RoonApiSourceControl = require('node-roon-api-source-control');
 const RoonApiSettings = require('node-roon-api-settings');
+const RoonApiTransport = require('node-roon-api-transport');
 const net = require('net');
 const genericPool = require("generic-pool");
 
@@ -30,6 +31,28 @@ const roon = new RoonApi({
     publisher:           'Ivo Näpflin',
     email:               'git@naepflin.com',
     website:             'https://github.com/naepflin/roon-extension-dynaudio',
+
+    core_paired: function(core) {
+      // Watch the configured zone's play state so we can keep the TCP
+      // connection warm only while that zone is playing.
+      core.services.RoonApiTransport.subscribe_zones(function(cmd, data) {
+        if (!data) return;
+        if (cmd == "Subscribed") {
+          (data.zones || []).forEach(updateZoneState);
+        } else if (cmd == "Changed") {
+          (data.zones_added   || []).forEach(updateZoneState);
+          (data.zones_changed || []).forEach(updateZoneState);
+          // zones_removed is a list of zone_ids; if ours vanished, stop warming.
+          (data.zones_removed || []).forEach(function(zone_id) {
+            if (zone_id == activeZoneId) setKeepAlive(false);
+          });
+        }
+      });
+    },
+    core_unpaired: function(core) {
+      // No core to tell us the play state anymore: release the connection.
+      setKeepAlive(false);
+    },
 });
 
 var mysettings = roon.load_config("settings") || {
@@ -37,6 +60,7 @@ var mysettings = roon.load_config("settings") || {
     zone: zone.red,
     source: inputType.usb,
     initialvolume: 1,
+    keepalivezone: "Woonkamer",
 };
 
 function makelayout(settings) {
@@ -83,6 +107,12 @@ function makelayout(settings) {
     max:     31,
     setting: "initialvolume",
   });
+  l.layout.push({
+    type:      "string",
+    title:     "Keep connection alive while this Roon zone plays",
+    maxlength: 256,
+    setting:   "keepalivezone",
+  });
 
   return l;
 }
@@ -112,6 +142,7 @@ const svc_volume_control = new RoonApiVolumeControl(roon);
 const svc_source_control = new RoonApiSourceControl(roon);
 
 roon.init_services({
+  required_services: [ RoonApiTransport ],
   provided_services: [ svc_volume_control, svc_source_control, svc_settings ],
 });
 
@@ -149,13 +180,48 @@ const factory = {
   create: createSocket,
   destroy: function(socket) {
     socket.end();
+  },
+  // While the connection is kept warm the speaker may still close it (e.g. after
+  // its own idle timeout). Validate on borrow so we never hand out a dead socket.
+  validate: function(socket) {
+    return Promise.resolve(!socket.destroyed && socket.writable);
   }
 };
 const opts = {
   max: 1, // maximum size of the pool
-  min: 0 // minimum size of the pool
+  min: 0, // minimum size of the pool
+  testOnBorrow: true // run factory.validate() before handing out a pooled socket
 };
 const connectionPool = genericPool.createPool(factory, opts);
+
+// When true we reuse a single warm socket across commands (low latency, but the
+// speaker's TCP port stays occupied). When false we close the socket after each
+// command so other systems can connect. Driven by the configured zone's state.
+var keepAlive = false;
+var activeZoneId = null;
+
+function updateZoneState(zone) {
+  if (!zone || !mysettings.keepalivezone) return;
+  if (zone.display_name != mysettings.keepalivezone) return;
+  activeZoneId = zone.zone_id;
+  // Treat "loading" as active too, so we're already warm the instant playback starts.
+  setKeepAlive(zone.state == "playing" || zone.state == "loading");
+}
+
+function setKeepAlive(active) {
+  if (active == keepAlive) return;
+  keepAlive = active;
+  console.log("keep-alive " + (active ? "enabled" : "disabled") + " for zone '" + mysettings.keepalivezone + "'");
+  if (active) {
+    // Pre-warm the connection so the first volume change after play is instant.
+    connectionPool.acquire()
+      .then(function(socket) { connectionPool.release(socket); })
+      .catch(function(err) { console.log("keep-alive prewarm error: " + err); });
+  } else {
+    // Drop the idle socket so the speaker's TCP port is freed for other systems.
+    connectionPool.clear();
+  }
+}
 
 function createSocket() {
   // Resolve only once the TCP handshake is complete, so the pool never hands
@@ -228,7 +294,13 @@ function sendPayload(payload) {
   resourcePromise
     .then(function(socket) {
       socket.write(message);
-      connectionPool.release(socket);
+      // While the zone is playing keep the socket warm for the next command;
+      // otherwise close it so we don't hold the speaker's TCP port.
+      if (keepAlive) {
+        connectionPool.release(socket);
+      } else {
+        connectionPool.destroy(socket);
+      }
     })
     .catch(function(err) {
       console.log("Error: " + err);
