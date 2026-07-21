@@ -60,7 +60,7 @@ var mysettings = roon.load_config("settings") || {
     zone: zone.red,
     source: inputType.usb,
     initialvolume: 1,
-    keepalivezone: "Woonkamer",
+    keepalivezone: "", // blank = auto-detect the zone this control is linked to
 };
 
 function makelayout(settings) {
@@ -109,7 +109,7 @@ function makelayout(settings) {
   });
   l.layout.push({
     type:      "string",
-    title:     "Keep connection alive while this Roon zone plays",
+    title:     "Keep-alive zone override (leave blank to auto-detect linked zone)",
     maxlength: 256,
     setting:   "keepalivezone",
   });
@@ -196,13 +196,41 @@ const connectionPool = genericPool.createPool(factory, opts);
 
 // When true we reuse a single warm socket across commands (low latency, but the
 // speaker's TCP port stays occupied). When false we close the socket after each
-// command so other systems can connect. Driven by the configured zone's state.
+// command so other systems can connect. Driven by our zone's play state.
 var keepAlive = false;
 var activeZoneId = null;
 
+// Does this Roon output look like the one our volume control is linked to?
+// Roon copies our control's advertised profile onto the output's volume object,
+// and 0..31 (number, step 1) is distinctive enough to identify our output.
+function outputIsOurs(output) {
+  var v = output && output.volume;
+  return !!v
+      && v.type == device.state.volume_type
+      && v.min  == device.state.volume_min
+      && v.max  == device.state.volume_max
+      && v.step == device.state.volume_step;
+}
+
+// Is this the zone we should keep the connection warm for? If the user filled in
+// the optional override setting we match by name; otherwise we auto-detect the
+// zone that our volume control is currently linked to.
+function zoneIsOurs(zone) {
+  if (!zone) return false;
+  if (mysettings.keepalivezone) return zone.display_name == mysettings.keepalivezone;
+  return (zone.outputs || []).some(outputIsOurs);
+}
+
 function updateZoneState(zone) {
-  if (!zone || !mysettings.keepalivezone) return;
-  if (zone.display_name != mysettings.keepalivezone) return;
+  if (!zoneIsOurs(zone)) {
+    // If the zone we were tracking is no longer ours (e.g. our control was
+    // unlinked/moved), stop keeping the connection warm.
+    if (zone && zone.zone_id == activeZoneId) {
+      activeZoneId = null;
+      setKeepAlive(false);
+    }
+    return;
+  }
   activeZoneId = zone.zone_id;
   // Treat "loading" as active too, so we're already warm the instant playback starts.
   setKeepAlive(zone.state == "playing" || zone.state == "loading");
@@ -211,7 +239,7 @@ function updateZoneState(zone) {
 function setKeepAlive(active) {
   if (active == keepAlive) return;
   keepAlive = active;
-  console.log("keep-alive " + (active ? "enabled" : "disabled") + " for zone '" + mysettings.keepalivezone + "'");
+  console.log("keep-alive " + (active ? "enabled" : "disabled") + " for zone " + activeZoneId);
   if (active) {
     // Pre-warm the connection so the first volume change after play is instant.
     connectionPool.acquire()
