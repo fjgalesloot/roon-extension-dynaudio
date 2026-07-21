@@ -158,31 +158,44 @@ const opts = {
 const connectionPool = genericPool.createPool(factory, opts);
 
 function createSocket() {
-  let connection = net.connect(1901, mysettings.ip);
-  connection.on('connect', () => {
-    console.log('connected to server'); // TODO: only start sending messages once we're connected! (otherwise we don't hear responses)
+  // Resolve only once the TCP handshake is complete, so the pool never hands
+  // out a socket that isn't connected yet. Otherwise the first write is either
+  // buffered until connect (adding latency) or lost, and we miss the response.
+  return new Promise((resolve, reject) => {
+    let connected = false;
+    let connection = net.connect(1901, mysettings.ip);
+    connection.on('connect', () => {
+      console.log('connected to server');
+      connected = true;
+      resolve(connection);
+    });
+    connection.on('data', (data) => {
+      console.log(new Date().toISOString() + ': ' + data.toString('hex'));
+      processTCPResponse(data);
+    });
+    connection.on('end', () => {
+      console.log('disconnected from server');
+    });
+    connection.on('error', (e) => {
+      console.log('error: ' + e);
+      // Before connect: fail the pending create so acquire() rejects.
+      // After connect: drop the now-broken socket from the pool.
+      if (connected) {
+        connectionPool.destroy(connection);
+      } else {
+        reject(e);
+      }
+    });
+    connection.on('close', (had_error) => {
+      console.log('close ' + had_error ? "with error" : "without error");
+    });
+    connection.on('drain', () => {
+      console.log('drain');
+    });
+    connection.on('timeout', () => {
+      console.log('timeout');
+    });
   });
-  connection.on('data', (data) => {
-    console.log(new Date().toISOString() + ': ' + data.toString('hex'));
-    processTCPResponse(data);
-  });
-  connection.on('end', () => {
-    console.log('disconnected from server');
-  });
-  connection.on('error', (e) => {
-    console.log('error: ' + e);
-    connectionPool.destroy(connection);
-  });
-  connection.on('close', (had_error) => {
-    console.log('close ' + had_error ? "with error" : "without error");
-  });
-  connection.on('drain', () => {
-    console.log('drain');
-  });
-  connection.on('timeout', () => {
-    console.log('timeout');
-  });
-  return connection;
 }
 
 function sendVolumeUpdate(vol) {
