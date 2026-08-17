@@ -25,10 +25,11 @@ const zone = {
 }
 
 const roon = new RoonApi({
-    extension_id:        'com.naepflin.roon-dynaudio',
+    extension_id:        'nl.fjgalesloot.dynaudio',
     display_name:        "Dynaudio Volume Control",
     display_version:     "2.0.0",
     publisher:           'Floris Jan Galesloot',
+    email:               'fjgalesloot@triplew.nl',
     website:             'https://github.com/fjgalesloot/roon-extension-dynaudio',
 
     core_paired: function(core) {
@@ -280,7 +281,7 @@ function createSocket() {
       }
     });
     connection.on('close', (had_error) => {
-      console.log('close ' + had_error ? "with error" : "without error");
+      console.log('close ' + (had_error ? "with error" : "without error"));
     });
     connection.on('drain', () => {
       console.log('drain');
