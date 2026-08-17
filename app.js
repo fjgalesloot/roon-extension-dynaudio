@@ -25,12 +25,12 @@ const zone = {
 }
 
 const roon = new RoonApi({
-    extension_id:        'nl.fjgalesloot.dynaudio',
+    extension_id:        'com.naepflin.roon-dynaudio',
     display_name:        "Dynaudio Volume Control",
     display_version:     "2.0.0",
-    publisher:           'Floris Jan Galesloot',
-    email:               'fjgalesloot@triplew.nl',
-    website:             'https://github.com/fjgalesloot/roon-extension-dynaudio',
+    publisher:           'Ivo Näpflin',
+    email:               'git@naepflin.com',
+    website:             'https://github.com/naepflin/roon-extension-dynaudio',
 
     core_paired: function(core) {
       // Watch the configured zone's play state so we can keep the TCP
