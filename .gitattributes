@@ -1,0 +1,6 @@
+# The image runs these files in Linux; CRLF checkouts on Windows break them
+# (bash reports `$'\r': command not found`). Force LF regardless of core.autocrlf.
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+docker-compose.yml text eol=lf
