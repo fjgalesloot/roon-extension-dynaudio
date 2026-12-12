@@ -8,7 +8,7 @@ This Roon extension controls speakers linked to a Dynaudio Connect, such as the 
 
 ## Running with Docker
 
-The image is published as [`ghcr.io/fjgalesloot/roon-extension-dynaudio`](https://github.com/fjgalesloot/roon-extension-dynaudio/pkgs/container/roon-extension-dynaudio) for `amd64`, `arm64`, `arm/v7` and `arm/v6`, so it runs on PCs, NASes and every Raspberry Pi, including the Pi 1 and Zero. Docker picks the right one automatically. GitHub Actions builds it on every push: `latest` follows `master`, other branches get a tag with the branch name (`/` becomes `-`), and a new version `1.2.3` on `master` is also published as `1.2.3` and `1.2`.
+The image is published as [`ghcr.io/fjgalesloot/roon-extension-dynaudio`](https://github.com/fjgalesloot/roon-extension-dynaudio/pkgs/container/roon-extension-dynaudio) for `amd64`, `arm64`, `arm/v7` and `arm/v6`, so it runs on PCs, NASes and every Raspberry Pi, including the Pi 1 and Zero. Docker picks the right one automatically. GitHub Actions builds it on every push: `latest` follows `master`, other branches get a tag with the branch name (`/` becomes `-`), and a new version `1.2.3` on `master` is also published as `1.2.3` and `1.2`. The images from `master` are on [Docker Hub](https://hub.docker.com/r/fjgalesloot/roon-extension-dynaudio) as well, as `fjgalesloot/roon-extension-dynaudio`.
 
 ```
 docker run -d \

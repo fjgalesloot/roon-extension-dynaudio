@@ -1,4 +1,4 @@
-name: Docker image
+name: Build and release
 
 on:
   push:
@@ -68,12 +68,22 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Also on other branches, to notice an expired token before a release.
+      - uses: docker/login-action@v4
+        if: github.event_name != 'pull_request'
+        with:
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
       # master -> latest, other branches -> branch name ("/" becomes "-"),
       # a new version 1.2.3 on master -> also 1.2.3 and 1.2
       - uses: docker/metadata-action@v6
         id: meta
         with:
-          images: ${{ env.IMAGE }}
+          # Docker Hub only gets releases and latest, no branch images.
+          images: |
+            name=${{ env.IMAGE }}
+            name=docker.io/${{ github.repository }},enable=${{ github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch }}
           flavor: latest=false
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
