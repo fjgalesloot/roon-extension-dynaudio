@@ -1,0 +1,25 @@
+# Keeps the pinned versions current: npm packages, actions and base images.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      node:
+        patterns: ["*"]
+    ignore:
+      # Newer Node images do not support 32-bit ARM, see the Dockerfile.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]

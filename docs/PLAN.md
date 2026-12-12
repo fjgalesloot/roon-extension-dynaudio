@@ -5,6 +5,7 @@ What still has to be done. Open questions about the protocol are in [PROTOCOL.md
 ## 1. Release 3.0.0
 
 - [x] Check on real speakers: starting playback from standby switches them on and selects the input.
+- [ ] Check with the real Roon server, with and without `ROON_HOST`: the pairing survives the update, and the settings screen, volume and source control work.
 - [ ] Check on real speakers: volumes above 25, up to 34, set from Roon.
 - [x] Create a Docker Hub access token and save it as the secret `DOCKERHUB_TOKEN` in the GitHub repository. Without it no image is published.
 - [ ] Merge [PR #2](https://github.com/fjgalesloot/roon-extension-dynaudio/pull/2) into `master`.
@@ -16,6 +17,9 @@ What still has to be done. Open questions about the protocol are in [PROTOCOL.md
 On its own branch. The extension owns the only connection to the Connect, so Home Assistant has to go through it.
 
 - [ ] Connect to an MQTT broker. Address and login come from environment variables; without them MQTT is off.
+- [ ] Support TLS, and check the certificate. Never log the password.
+- [ ] Check every value that arrives over MQTT, as `lib/roon-controls.js` does for Roon: a wrong message may not crash the extension or change the volume.
+- [ ] Describe in the readme how to give the extension its own broker user, with access to only its own topics and its discovery topics.
 - [ ] Announce the entities through MQTT discovery: volume (number), mute and power (switches), input (select), and a switch that releases the connection for the Dynaudio app.
 - [ ] Show the entities as unavailable while the extension or the Connect is not reachable.
 - [ ] Describe the setup in the readme and add the variables to `docker-compose.yml`.
@@ -50,6 +54,7 @@ The Extension Manager needs the image on Docker Hub. From a `ghcr.io/...` name i
   }
   ```
 
+- [ ] Add `ROON_HOST` to the entry under `options.env`, and check that it can be left empty.
 - [ ] After MQTT is done: add its environment variables to the entry under `options.env`, as `"NAME": "default:Description"`.
 - [ ] Optional: start a topic on the Roon Labs Community. Most listed extensions link to one.
 

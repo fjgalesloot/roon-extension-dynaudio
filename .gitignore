@@ -60,5 +60,4 @@ typings/
 # Roon-specific
 config.json
 
-package-lock.json
 __pycache__/

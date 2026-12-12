@@ -15,12 +15,14 @@ docker run -d \
   --name roon-extension-dynaudio \
   --network host \
   --restart unless-stopped \
+  -e ROON_HOST=192.168.1.10 \
   -v roon-dynaudio-config:/usr/src/app/config \
   ghcr.io/fjgalesloot/roon-extension-dynaudio
 ```
 
-Two things matter here:
+Three things matter here:
 
+- `ROON_HOST` is the IP address of your Roon server. You can leave it out, but it is recommended: see [Security](#security).
 - `--network host` is required. Roon discovers extensions over UDP broadcast on the local network, which does not work from Docker's default bridge network. (Host networking is Linux-only; on Docker Desktop for Mac/Windows the extension will not be discovered.)
 - The volume on `/usr/src/app/config` persists the Roon pairing and the extension settings. Inside the image `config.json` is a symlink into that directory, so without the volume you have to re-authorize the extension in Roon every time the container is recreated.
 
@@ -35,6 +37,22 @@ services:
     container_name: roon-extension-dynaudio
     network_mode: host
     restart: unless-stopped
+    environment:
+      ROON_HOST: 192.168.1.10 # the IP address of your Roon server
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     volumes:
       - config:/usr/src/app/config
 
@@ -96,7 +114,7 @@ Compose also reads a `.env` file next to `docker-compose.yml`, so writing `TAG=<
 ```
 git clone https://github.com/fjgalesloot/roon-extension-dynaudio.git
 cd roon-extension-dynaudio
-npm install
+npm ci
 ```
 
 ### How to run
@@ -131,10 +149,21 @@ The extension has a new ID, so Roon sees it as a new extension. Enable it under 
 
 The Connect is reported to accept only one connection at a time. The extension keeps that connection open, because that is how it hears about changes made with the remote. After it connects, it can take several seconds before the real volume appears in Roon.
 
+## Security
+
+Use the extension only on a network that you trust. Do not forward its ports to the internet.
+
+- **Set `ROON_HOST` to the IP address of your Roon server**, and give that server a fixed address in your router. The extension finds Roon by asking the whole network, and Roon has no way to check that an answer comes from a real server. Without `ROON_HOST`, any device on your network can therefore pretend to be one, and change the volume or the settings. If Roon runs on the same machine, use the address of that machine or `127.0.0.1`. A wrong address means that Roon does not find the extension.
+- The connections to Roon and to the Connect are not encrypted. The Connect has no password either, so any device on your network can control it, also without this extension.
+- `config.json` contains a token that gives the extension access to your Roon server. Do not share it. Versions before 3.0.0 also wrote this token to the log.
+- In the container, the extension does not run as root.
+
+The extension listens on UDP port 9003 for Roon discovery. It connects to your Roon server, and to the Connect on TCP port 1901.
+
 ## Development
 
 ```
-npm install
+npm ci
 npm test
 ```
 

@@ -10,6 +10,25 @@ services:
     # container on the default bridge network.
     network_mode: host
     restart: unless-stopped
+    environment:
+      # IP address of your Roon server. Recommended, see "Security" in the readme.
+      ROON_HOST: ${ROON_HOST:-}
+    # Only allow what the extension needs. The capabilities are for the start,
+    # which takes over the config directory and then gives up root rights.
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     volumes:
       # Persists the Roon pairing and the extension settings (config.json).
       - config:/usr/src/app/config

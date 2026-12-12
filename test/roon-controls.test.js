@@ -167,6 +167,25 @@ test("lets Roon wait until the speakers can play", (t) => {
   assert.equal(call(source, "convenience_switch"), "Success"); // awake, so no wait
 });
 
+test("limits the number of requests that wait", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  connect.set({ ...ON, power: false });
+  const waiting = Array.from({ length: 10 }, () => request("convenience_switch"));
+  assert.equal(call(source, "convenience_switch"), "Failed");
+  t.mock.timers.tick(10000);
+  assert.deepEqual(waiting, Array(10).fill(["Success"]));
+});
+
+test("refuses a volume that is not a number", () => {
+  connect.set(ON);
+  for (const mode of ["absolute", "relative"]) {
+    for (const value of ["5", "abc", NaN, null, undefined]) {
+      assert.equal(call(volume, "set_volume", mode, value), "Failed");
+    }
+  }
+  assert.deepEqual(connect.commands, []);
+});
+
 test("can start the music without waiting", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   startTime = 0;

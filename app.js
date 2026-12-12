@@ -7,11 +7,17 @@ const RoonApiVolumeControl = require("node-roon-api-volume-control");
 
 const { DynaudioConnect } = require("./lib/connect");
 const { provideControls } = require("./lib/roon-controls");
+const { guardRoon } = require("./lib/roon-guard");
 const { makeLayout, normalize } = require("./lib/settings");
 const { version } = require("./package.json");
 
+// Messages can contain text from other devices, so control characters are removed.
 function log(message) {
-  console.log(`${new Date().toISOString()} ${message}`);
+  console.log(`${new Date().toISOString()} ${message.replace(/\p{Cc}/gu, "?")}`);
+}
+
+function nameOf(core) {
+  return typeof core.display_name === "string" ? core.display_name : "without a name";
 }
 
 const roon = new RoonApi({
@@ -23,9 +29,13 @@ const roon = new RoonApi({
   publisher: "Floris Jan Galesloot",
   email: "fjgalesloot@users.noreply.github.com",
   website: "https://github.com/fjgalesloot/roon-extension-dynaudio",
-  core_paired: (core) => log(`Paired with Roon server ${core.display_name}`),
-  core_unpaired: (core) => log(`Lost Roon server ${core.display_name}`),
+  // The library would log every message, including the token that gives access to
+  // the Roon server.
+  log_level: "none",
+  core_paired: (core) => log(`Paired with Roon server ${nameOf(core)}`),
+  core_unpaired: (core) => log(`Lost Roon server ${nameOf(core)}`),
 });
+guardRoon(roon, { roonHost: process.env.ROON_HOST?.trim(), log });
 
 let settings = normalize(roon.load_config("settings"));
 
@@ -35,7 +45,9 @@ const settingsService = new RoonApiSettings(roon, {
   get_settings(callback) {
     callback(makeLayout(settings, connect.running));
   },
-  save_settings(req, isDryRun, { values }) {
+  save_settings(req, isDryRun, entry) {
+    const values = entry?.values;
+    if (typeof values !== "object" || values === null) return req.send_complete("NotValid");
     const entered = normalize(values);
     const layout = makeLayout(entered, values.connected !== false);
     req.send_complete(layout.has_error ? "NotValid" : "Success", { settings: layout });
