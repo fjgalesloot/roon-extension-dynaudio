@@ -92,12 +92,21 @@ jobs:
             type=semver,pattern={{version}},value=${{ steps.version.outputs.release }},enable=${{ steps.version.outputs.release != '' }}
             type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.release }},enable=${{ steps.version.outputs.release != '' }}
 
+      # Roon then shows for example "3.0.0 (d659d19)", to see which build is being
+      # tested. Images from master only show the version.
+      - name: Add the commit to the version of branch images
+        id: commit
+        if: github.event_name != 'pull_request' && github.ref_name != github.event.repository.default_branch
+        run: echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
       # No QEMU needed: the Dockerfile only runs commands on the build platform.
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64,linux/arm/v7,linux/arm/v6
           push: ${{ github.event_name != 'pull_request' }}
+          build-args: |
+            COMMIT=${{ steps.commit.outputs.short }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

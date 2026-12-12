@@ -99,7 +99,7 @@ $env:COMMIT = git describe --always --dirty --exclude '*'; docker compose up -d 
 
 Roon then shows a version such as `3.0.0 (d659d19)` under *Settings → Extensions*, and so does the first line of `docker logs roon-extension-dynaudio`. With changes that are not committed yet, it is `3.0.0 (d659d19-dirty)`. Without `COMMIT`, only the version is shown.
 
-The published images always show only the version. To see the commit of any image, also a published one:
+The published branch images, such as `connect-protocol`, show the commit too. `latest` and the releases show only the version. To see the commit of any image:
 
 ```
 docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' roon-extension-dynaudio

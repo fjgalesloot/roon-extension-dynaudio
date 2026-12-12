@@ -11,7 +11,7 @@ const { guardRoon } = require("./lib/roon-guard");
 const { makeLayout, normalize } = require("./lib/settings");
 const { version } = require("./package.json");
 
-// Only set in images that were built locally, to see which build is running.
+// Only set in test images (local and branch builds), to see which build is running.
 const commit = process.env.COMMIT;
 const displayVersion = commit ? `${version} (${commit})` : version;
 
