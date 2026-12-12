@@ -50,12 +50,19 @@ The Extension Manager needs the image on Docker Hub. From a `ghcr.io/...` name i
           },
           "binds": [
               "/usr/src/app/config/config.json"
-          ]
+          ],
+          "options": {
+              "env": {
+                  "ROON_HOST": ":Roon Server IP address (optional)"
+              }
+          }
       }
   }
   ```
 
-- [ ] Add `ROON_HOST` to the entry under `options.env`, and check that it can be left empty.
+  The pull request goes to the branch `v1.x` and also raises `version` in `repository.json`. Version 1.0.20 is already used by the open [pull request 25](https://github.com/TheAppgineer/roon-extension-repository/pull/25), so check the number just before opening ours.
+- [x] Add `ROON_HOST` to the entry under `options.env`, and check that it can be left empty.
+- [x] Check in a container without network that the extension starts with the empty `config.json` that the Extension Manager creates, and that settings in it survive a new container.
 - [ ] After MQTT is done: add its environment variables to the entry under `options.env`, as `"NAME": "default:Description"`.
 - [ ] Optional: start a topic on the Roon Labs Community. Most listed extensions link to one.
 
