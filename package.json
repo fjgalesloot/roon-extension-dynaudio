@@ -3,6 +3,9 @@
     "version": "1.0.0",
     "description": "Roon Dynaudio Volume Control",
     "main": "app.js",
+    "scripts": {
+        "test": "node --test"
+    },
     "author": "Ivo Naepflin",
     "license": "Apache-2.0",
     "dependencies": {

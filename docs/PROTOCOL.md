@@ -1,0 +1,116 @@
+# Dynaudio Connect protocol
+
+What is known about the TCP protocol of the Dynaudio Connect, and how it is known. Each finding is marked with its source:
+
+- **Measured**: seen on a Connect with a pair of Xeo 30 speakers in the red zone, using `tools/probe.py` (2026-12-12). About 20 minutes in total, including one connection of 15 minutes.
+- **Captures**: decoded from the recordings in [therealmuffin/Dynaudio-connect-api](https://github.com/therealmuffin/Dynaudio-connect-api), made on a different setup.
+
+## Frames
+
+TCP port 1901, with the same frame format in both directions:
+
+```
+FF 55 <length> <payload> <checksum>
+```
+
+The checksum makes length, payload and checksum add up to 0 modulo 256: `checksum = -(length + sum(payload)) & 0xFF`. All frames in the captures and in the measurement match this.
+
+## Events: `2E A0 <code> <value> <SV> 00 00 <XX>`
+
+| Code | Meaning | Value | Source |
+|---|---|---|---|
+| `01` | power on | `00` | Measured |
+| `02` | power off | `00` | Measured |
+| `03` | mute | `01` muted, `00` unmuted | Measured |
+| `04` | volume up | requested volume | Measured |
+| `05` | volume down | requested volume | Measured |
+| `06` to `09` | an input button on the remote | `02` for `06`, `05` for `09`, otherwise `00` | Measured |
+| `38` | heartbeat, about once per second | `00` | Measured |
+
+- The Connect sends these without being asked when the IR remote is used (measured).
+- **Commands sent over TCP do not cause an event.** Their result only shows up in a status frame (measured for volume, input, power and mute).
+- The low nibble of `SV` is the zone: 1 red, 2 green, 3 blue.
+- **Do not read the input from the high nibble of `SV`.** It was usually one lower than the input in the status frames (Coax 4 gave 3, Optical 3 gave 2, Line 2 gave 1), but after a power on over TCP it was 4 for Coax. In an input button event it still shows the old input (measured).
+- **Input button events do not say which input is active.** Of six presses, two changed the input, and a status frame showed that within about 0.2 s: `06` with value `02` selected Line and `08` selected Coax. `07` and `09` with value `05` (the number for USB) did not visibly change it (measured).
+- **Volume events are approximate.** After a series of quick presses the last event said 8 and the next status 10, and later 12 and 11. The status is correct (measured).
+- The last byte is constant per setup: `E4` measured, `D9` in the captures. Its meaning is unknown.
+- The heartbeat is not sent in standby (measured). Some of the captures contain no heartbeat at all, so do not rely on it.
+
+## Status: `31 <id> <id> <zone> <volume> <input> <P> <mute> <T> <T>`
+
+| Field | Meaning |
+|---|---|
+| `id` | channel (`4C` left, `52` right, ASCII for `L` and `R`), then a byte that identifies the speaker; `4C D7` and `52 68` measured |
+| `zone` | 1 red, 2 green, 3 blue |
+| `volume` | current volume, 0 to 34; see [Maximum volume](#maximum-volume) |
+| `input` | 1 Minijack, 2 Line, 3 Optical, 4 Coax, 5 USB, 6 Bluetooth, 7 Stream |
+| `P` | power: `01` on, `00` standby |
+| `mute` | `01` muted, `00` unmuted |
+| `T` | unknown, constant per speaker; `55 FA` and `54 FA` measured |
+
+- Each speaker sends its own status, also in standby (measured).
+- The normal interval is 4 s, but reports are sometimes skipped. In 15 minutes the longest gap was 20 s. There was also a gap of 16 s while the volume was changed quickly with the remote (measured).
+- Status is not sent immediately on connecting. The first one arrived after 0.8 to 6.6 s (measured).
+- The channel follows the left/right switch on the speaker. Setting the left speaker to right changed `4C D7` to `52 D7`, and back again afterwards. `T` did not change (measured). **Do not use the full `id` as a stable identifier.**
+
+### Damaged status frames
+
+Some status frames have wrong contents but a **correct checksum**, so the checksum does not catch them. From some point on, the fields are filled with `FF`, and the fields before that can be wrong too. In 8 of 554 status frames (measured):
+
+| Payload | Actual state |
+|---|---|
+| `31 52 68 01 08 04 00 FF FF FF` (twice) | on, so `P` is wrong |
+| `31 52 68 01 04 02 FF FF FF FF` | volume 8, Coax, so volume and input are wrong |
+| `31 52 68 01 08 03 FF FF FF FF` | Coax, so the input is wrong |
+| `31 52 68 01 08 04 00 FF FF FF` | standby |
+| `31 4C D7 01 08 04 01 00 FF FF` | on |
+| `31 4C D7 01 08 04 01 00 2A FF` | on |
+| `31 4C D7 01 0B 04 01 80 FF FF` | not muted, so `mute` is wrong |
+
+All eight ended in `FF`, and no correct frame did. **Ignore a status frame whose last payload byte is `FF`.** Otherwise the speakers briefly appear to be off, or on another input.
+
+## Commands: `2F A0 <code> <value> <SV>`
+
+| Code | Meaning | Value | Source |
+|---|---|---|---|
+| `01` | power on | `00` | Measured |
+| `02` | power off | `00` | Measured |
+| `12` | mute | `01` **toggles** mute, `00` unmutes | Measured, except `00` while muted: captures |
+| `13` | set volume | new volume | Measured |
+| `14` | set volume; the app uses this when lowering it | new volume | Captures |
+| `15` | select input | input number | Measured |
+
+`12 01` unmutes speakers that are already muted, so only send it when they are known to be unmuted. `12 00` has no effect on speakers that are not muted (both measured).
+
+There is no direct reply to a command. Time until a status frame showed the result (one measurement each, two for input):
+
+| Command | Time |
+|---|---|
+| input | 0.2 to 0.4 s |
+| mute toggle | 0.2 s |
+| power off | 1.3 s |
+| power on | 4.4 s |
+| volume | 4.2 s, with the next regular status |
+
+`SV` is `input * 16 + zone`. For power commands the app uses `F` as the input nibble, or sometimes the active input for power off. `F` works for both (measured).
+
+## Connection
+
+- The Connect accepts connections in standby (measured).
+- An idle connection stayed open for 15 minutes without sending anything (measured).
+- In the captures, the app sends `FF 55 01 80 7F` as a keepalive and the Connect replies `FF 55 02 81 00 7D`.
+- The documentation says only one connection is allowed at a time. This has not been measured.
+
+## Maximum volume
+
+With the IR remote, the volume events go up to 34 (`22`) and stay there (measured with Xeo 30). Other projects use 31, and other speakers may differ. Not yet seen: a status frame above 23, and a TCP command above 8.
+
+## Volume after power on
+
+The volume went from 13 to 10 after switching off and on with the IR remote, but stayed at 8 after doing the same over TCP (one measurement each). It may be limited to 10 at power on. Always use the volume from the next status.
+
+## Open questions
+
+- Does the volume command accept values up to 34?
+- Which buttons send `07` and `09`, and when do they change the input?
+- Does the Connect report a UDN or serial number over UPnP? `tools/ssdp.py` got no response from WSL2, not even when asking the Connect directly. It found no other devices either, so this is inconclusive.
