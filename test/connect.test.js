@@ -18,6 +18,7 @@ const TIMING = {
   reconnectMin: 20,
   reconnectMax: 80,
   commandInterval: 20,
+  volumeRepeat: 60000, // only in the tests about it
   muteReport: 10,
   muteInterval: 40,
   hold: { powerOn: HOLD, powerOff: HOLD, volume: HOLD, muted: HOLD, input: HOLD },
@@ -77,6 +78,7 @@ class FakeConnect {
 let fake;
 let connect;
 let logs;
+let debugs;
 
 async function until(condition) {
   const deadline = performance.now() + 2000;
@@ -88,11 +90,13 @@ async function until(condition) {
 
 function create(options = {}) {
   logs = [];
+  debugs = [];
   connect = new DynaudioConnect({
     host: "127.0.0.1",
     port: fake.port,
     zone: Zone.RED,
     log: (line) => logs.push(line),
+    debug: (line) => debugs.push(line),
     timing: TIMING,
     ...options,
   });
@@ -198,6 +202,79 @@ test("sends the volume again if it had no effect", async () => {
     logs.includes("Expected volume 15, but the Connect reports 8. Sending it again."),
     logs.join("\n")
   );
+});
+
+const REPEAT = { timing: { ...TIMING, volumeRepeat: 50 } };
+
+test("sends the last volume once more", async () => {
+  await startWithStatus({}, REPEAT);
+  connect.setVolume(9);
+  await sleep(30);
+  connect.setVolume(10);
+  await sleep(200);
+  assert.deepEqual(fake.received, ["2fa0130941", "2fa0130a41", "2fa0130a41"]);
+  assert.deepEqual(logs.filter((line) => line.startsWith("Sent")), [
+    "Sent volume 9", "Sent volume 10", "Sent volume 10 once more",
+  ]);
+});
+
+test("a new volume that still waits is not replaced by the previous one", async () => {
+  await startWithStatus({}, { timing: { ...TIMING, commandInterval: 80, volumeRepeat: 50 } });
+  connect.setVolume(9);
+  await sleep(20);
+  connect.setVolume(10);
+  await until(() => fake.received.length === 2);
+  assert.deepEqual(fake.received, ["2fa0130941", "2fa0130a41"]);
+});
+
+test("does not send the volume once more after a change that makes it wrong", async () => {
+  const changes = [
+    () => fake.send(event(0x04, 12)), // the remote
+    () => fake.send(event(0x03, 1)), // muted with the remote
+    () => fake.send(event(0x02)), // standby with the remote
+  ];
+  for (const change of changes) {
+    await startWithStatus({}, REPEAT);
+    connect.setVolume(9);
+    await until(() => fake.received.length === 1);
+    change();
+    await sleep(120);
+    assert.deepEqual(fake.received, ["2fa0130941"], String(change));
+    connect.stop();
+    await until(() => fake.socket === null);
+    fake.received = [];
+  }
+});
+
+test("does not send the volume again while muted", async () => {
+  await startWithStatus();
+  connect.setVolume(15);
+  fake.send(event(0x03, 1));
+  await until(() => connect.state.muted);
+  await sleep(HOLD + 20);
+  fake.send(status({ volume: 8, muted: 1 }));
+  await until(() => connect.state.volume === 8);
+  assert.equal(fake.received.length, 1);
+});
+
+test("logs the remote only as detail", async () => {
+  await startWithStatus();
+  const before = logs.length;
+  fake.send(event(0x38), event(0x04, 9), event(0x03, 1), event(0x08), event(0x02));
+  await until(() => connect.state.power === false);
+  assert.deepEqual(debugs, [
+    "Remote: volume 9", "Remote: muted true", "Remote: input button", "Remote: power false",
+  ]);
+  assert.equal(logs.length, before);
+});
+
+test("logs an unchanged report after a command", async () => {
+  await startWithStatus();
+  connect.setVolume(9);
+  fake.send(status(), status());
+  await until(() => logs.filter((line) => line.startsWith("Speaker")).length === 2);
+  await sleep(20);
+  assert.equal(logs.filter((line) => line.startsWith("Speaker")).length, 2);
 });
 
 test("sends standby again if it was ignored while switching on", async () => {

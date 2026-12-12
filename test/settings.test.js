@@ -8,21 +8,25 @@ const { makeLayout, normalize } = require("../lib/settings");
 
 test("uses defaults when nothing was saved", () => {
   assert.deepEqual(normalize(undefined), {
-    ip: "", zone: Zone.RED, source: Input.USB, startTime: 10,
+    ip: "", zone: Zone.RED, source: Input.USB, startTime: 10, logging: "normal",
   });
 });
 
 test("keeps the settings of older versions that still exist", () => {
   const old = { ip: " 192.0.2.10 ", zone: 2, source: 4, initialvolume: 5, keepalivezone: "" };
   assert.deepEqual(normalize(old), {
-    ip: "192.0.2.10", zone: Zone.GREEN, source: Input.COAX, startTime: 10,
+    ip: "192.0.2.10", zone: Zone.GREEN, source: Input.COAX, startTime: 10, logging: "normal",
   });
 });
 
 test("replaces impossible values", () => {
-  assert.deepEqual(normalize({ ip: null, zone: 9, source: "x", startTime: -1 }), {
-    ip: "", zone: Zone.RED, source: Input.USB, startTime: 10,
+  assert.deepEqual(normalize({ ip: null, zone: 9, source: "x", startTime: -1, logging: true }), {
+    ip: "", zone: Zone.RED, source: Input.USB, startTime: 10, logging: "normal",
   });
+});
+
+test("keeps detailed logging on", () => {
+  assert.equal(normalize({ logging: "detailed" }).logging, "detailed");
 });
 
 test("requires an IP address", () => {

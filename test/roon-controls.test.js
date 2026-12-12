@@ -53,6 +53,7 @@ let source;
 let controls;
 let wanted;
 let startTime;
+let debugs;
 
 beforeEach(() => {
   connect = new FakeConnect();
@@ -60,12 +61,14 @@ beforeEach(() => {
   source = new FakeService();
   wanted = Input.COAX;
   startTime = 10000;
+  debugs = [];
   controls = provideControls({
     connect,
     volumeService: volume,
     sourceService: source,
     getInput: () => wanted,
     getStartTime: () => startTime,
+    debug: (line) => debugs.push(line),
   });
 });
 
@@ -130,6 +133,28 @@ test("fails instead of guessing while the volume is unknown", () => {
   assert.equal(call(volume, "set_volume", "relative", 1), "Failed");
   assert.deepEqual(connect.commands, []);
   assert.equal(call(volume, "set_volume", "absolute", 5), "Success");
+});
+
+test("logs requests from Roon, and answers that failed", () => {
+  call(volume, "set_volume", "relative", -1); // not connected
+  connect.set(ON);
+  call(volume, "set_volume", "absolute", 8); // already at this volume
+  call(volume, "set_mute", "on");
+  call(source, "convenience_switch");
+  assert.deepEqual(debugs, [
+    'Roon: set_volume "relative" -1',
+    "Roon: set_volume answered with Failed",
+    'Roon: set_volume "absolute" 8',
+    'Roon: set_mute "on"',
+    "Roon: convenience_switch",
+  ]);
+});
+
+test("logs strange requests without failing", () => {
+  connect.set(ON);
+  assert.equal(call(volume, "set_volume", "x".repeat(1000), { toString: 1 }), "Failed");
+  assert.equal(call(volume, "set_volume", "absolute", undefined), "Failed");
+  assert.ok(debugs.every((line) => line.length < 150), debugs.join("\n"));
 });
 
 test("mutes from Roon", () => {

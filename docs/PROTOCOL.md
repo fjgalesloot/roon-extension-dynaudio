@@ -87,10 +87,12 @@ All eight ended in `FF`, and no correct frame did. **Ignore a status frame whose
 - A second mute command 0.3 s after the first had no effect, twice out of two. With 0.6 to 5 s in between, all 12 pairs worked (`tools/mute_test.py`).
 - During use from Roon, series of 9 and 10 toggles at least 1 s apart still ended in the wrong state. The cause is unknown.
 - After a fast volume drag with 5 commands per second, the last commands were 2, 13 (0.2 s later) and 14 (1.3 s later), but the speakers still reported 2.
-
+- After four volume steps about 0.3 s apart, from 17 to 14, the speakers reported 15. The same command was ignored again 8 s later, and worked 8 s after that.
 - A power off command 1.6 s after power on had no effect: the speakers still reported that they were on 12 s later. They were probably still switching on, which takes about 4.4 s.
 
-After a mute command both speakers report within 0.18 to 0.32 s, also if it was ignored. After a volume command the next report takes about 4.2 s.
+After a mute command both speakers report within 0.18 to 0.32 s, also if it was ignored. After a volume command the next report takes about 4.2 s, counted from the last command: while commands keep coming, there seem to be no reports.
+
+**A volume command probably unmutes the speakers.** Both reported that they were muted, a volume command followed 0.2 s after the mute command, and the next report said unmuted (seen once, during normal use). The extension therefore does not repeat a volume command while the speakers are muted.
 
 There is no direct reply to a command. Time until a status frame showed the result (one measurement each, two for input):
 
@@ -129,5 +131,6 @@ The Connect also answers UPnP discovery, as a `MediaRenderer` with its descripti
 ## Open questions
 
 - Why does the Connect ignore some volume and mute commands, even 1 s after the previous one?
+- Is code `14` more reliable than `13` for lowering the volume? The app uses it, the extension does not.
 - Does the volume command accept values up to 34?
 - Which buttons send `07` and `09`, and when do they change the input?

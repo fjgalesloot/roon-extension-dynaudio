@@ -45,7 +45,12 @@ log(`Starting version ${displayVersion}`);
 
 let settings = normalize(roon.load_config("settings"));
 
-const connect = new DynaudioConnect({ host: settings.ip, zone: settings.zone, log });
+// For messages that are only logged with the setting "Logging" on "Detailed".
+function debug(message) {
+  if (settings.logging === "detailed") log(message);
+}
+
+const connect = new DynaudioConnect({ host: settings.ip, zone: settings.zone, log, debug });
 
 const settingsService = new RoonApiSettings(roon, {
   get_settings(callback) {
@@ -82,6 +87,7 @@ const controls = provideControls({
   sourceService,
   getInput: () => settings.source,
   getStartTime: () => settings.startTime * 1000,
+  debug,
 });
 
 if (makeLayout(settings, true).has_error) {

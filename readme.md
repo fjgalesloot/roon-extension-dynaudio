@@ -159,6 +159,7 @@ Once the extension is running, enable it in Roon under *Settings → Extensions*
 - **Zone**: the Connect zone (Red, Green or Blue) to control.
 - **Input Source**: the input that Roon plays through. It is selected when playback starts.
 - **Wait for speakers to switch on**: how long Roon is asked to wait with the music when the speakers were in standby. Increase it if you miss the beginning, and decrease it if the silence is too long.
+- **Logging**: set this to *Detailed* to investigate a problem, such as a volume change that had no effect. The log then also shows each request from Roon and each use of the remote. It takes effect immediately.
 - **Connection**: set this to *Released for the Dynaudio app* when you want to use that app, and back to *Connected* afterwards. Restarting the extension also takes the connection back.
 
 Then assign "Dynaudio Connect" as the volume control (and source control) of your zone under *Settings → Audio → Device setup*.
@@ -170,6 +171,19 @@ The extension has a new ID, so Roon sees it as a new extension. Enable it under 
 ### The connection to the Connect
 
 The Connect is reported to accept only one connection at a time. The extension keeps that connection open, because that is how it hears about changes made with the remote. After it connects, it can take several seconds before the real volume appears in Roon.
+
+### If a volume change has no effect
+
+The Connect ignores some commands. The extension therefore sends the last volume once more after a second, and again if the speakers report another volume.
+
+If it still goes wrong, set *Logging* to *Detailed* and look in the log after the next time (the times are in UTC):
+
+```
+docker logs --since 10m roon-extension-dynaudio
+```
+
+- No `Roon: set_volume` line: the request did not reach the extension. Check whether the Roon app was connected.
+- `Roon: set_volume` and `Sent volume`, but `Speaker L reports` another volume: the Connect ignored the command.
 
 ## Security
 
