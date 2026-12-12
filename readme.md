@@ -26,13 +26,12 @@ Two things matter here:
 
 ### docker compose
 
-A ready-to-use [docker-compose.yml](docker-compose.yml) is included in this repo:
+Save this as `docker-compose.yml`. You don't need the source code:
 
 ```yaml
 services:
   roon-extension-dynaudio:
-    build: .
-    image: ghcr.io/fjgalesloot/roon-extension-dynaudio:${TAG:-latest}
+    image: ghcr.io/fjgalesloot/roon-extension-dynaudio:latest
     container_name: roon-extension-dynaudio
     network_mode: host
     restart: unless-stopped
@@ -43,51 +42,46 @@ volumes:
   config:
 ```
 
-Start it with:
+Start it, or update to the newest image, with:
 
 ```
+docker compose pull
 docker compose up -d
 ```
 
-Because it has both `build:` and `image:`, `docker compose up` builds from the local `Dockerfile` and tags the result `ghcr.io/fjgalesloot/roon-extension-dynaudio`. To pull the published image instead of building, run `docker compose pull` (or drop the `build:` line).
+### Building the image yourself
+
+The [docker-compose.yml](docker-compose.yml) in this repo also has a `build:` line, so it can build the image from the source:
+
+```
+git clone https://github.com/fjgalesloot/roon-extension-dynaudio.git
+cd roon-extension-dynaudio
+docker compose up -d --build
+```
+
+Run the last command again after changing the source. Or without compose:
+
+```
+docker build -t roon-extension-dynaudio .
+```
 
 #### Tagging a build with the git branch
 
 The tag comes from the `TAG` variable and defaults to `latest`. Set it to the current branch to keep branch builds apart:
 
 ```
-TAG=$(git rev-parse --abbrev-ref HEAD | tr '/' '-') docker compose build
+TAG=$(git rev-parse --abbrev-ref HEAD | tr '/' '-') docker compose up -d --build
 ```
 
 In PowerShell:
 
 ```
-$env:TAG = (git rev-parse --abbrev-ref HEAD) -replace '/', '-'; docker compose build
+$env:TAG = (git rev-parse --abbrev-ref HEAD) -replace '/', '-'; docker compose up -d --build
 ```
 
 Docker tags cannot contain `/`, so branch names like `feature/foo` have to be rewritten (here to `feature-foo`) — that is what the `tr`/`-replace` does.
 
-Compose also reads a `.env` file next to `docker-compose.yml`, so writing `TAG=<branch>` there makes the setting stick for subsequent `docker compose` commands. Note that `TAG` must be set for `up`/`pull` too, otherwise Compose looks for the `latest` tag.
-
-### Building the image yourself
-
-```
-git clone https://github.com/fjgalesloot/roon-extension-dynaudio.git
-cd roon-extension-dynaudio
-docker compose build
-```
-
-Or without compose:
-
-```
-docker build -t roon-extension-dynaudio .
-```
-
-After changing the source, rebuild and recreate the container with:
-
-```
-docker compose up -d --build
-```
+Compose also reads a `.env` file next to `docker-compose.yml`, so writing `TAG=<branch>` there makes the setting stick for subsequent `docker compose` commands. Note that `TAG` must be set for every `up`/`pull`, otherwise Compose looks for the `latest` tag.
 
 ## Running without Docker
 
