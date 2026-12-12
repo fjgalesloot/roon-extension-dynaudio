@@ -31,6 +31,7 @@ test("encodes commands exactly as known to work", () => {
   const cases = [
     // Sent to a real Connect, which carried them out.
     [encodeVolume(RED, 8), "FF 55 05 2F A0 13 08 41 D0"],
+    [encodeVolume(RED, 8, Input.COAX, { lower: true }), "FF 55 05 2F A0 14 08 41 CF"],
     [encodeInput(RED, Input.OPTICAL), "FF 55 05 2F A0 15 03 31 E3"],
     [encodeInput(RED, Input.COAX), "FF 55 05 2F A0 15 04 41 D2"],
     [encodePower(RED, false), "FF 55 05 2F A0 02 00 F1 39"],

@@ -18,14 +18,15 @@ const TIMING = {
   reconnectMin: 20,
   reconnectMax: 80,
   commandInterval: 20,
-  volumeRepeat: 60000, // only in the tests about it
+  volumeRepeats: [], // only in the tests about it
   muteReport: 10,
   muteInterval: 40,
   hold: { powerOn: HOLD, powerOff: HOLD, volume: HOLD, muted: HOLD, input: HOLD },
 };
 
-const status = ({ zone = Zone.RED, power = 1, volume = 8, muted = 0, input = Input.COAX } = {}) =>
-  buildFrame([0x31, 0x4c, 0xd7, zone, volume, input, power, muted, 0x55, 0xfa]);
+const RIGHT = [0x52, 0x68];
+const status = ({ unit = [0x4c, 0xd7], zone = Zone.RED, power = 1, volume = 8, muted = 0, input = Input.COAX } = {}) =>
+  buildFrame([0x31, ...unit, zone, volume, input, power, muted, 0x55, 0xfa]);
 const event = (code, value = 0, zone = Zone.RED) =>
   buildFrame([0x2e, 0xa0, code, value, 0x30 | zone, 0, 0, 0xe4]);
 
@@ -204,22 +205,22 @@ test("sends the volume again if it had no effect", async () => {
   );
 });
 
-const REPEAT = { timing: { ...TIMING, volumeRepeat: 50 } };
+const REPEAT = { timing: { ...TIMING, volumeRepeats: [50, 50, 100] } };
 
-test("sends the last volume once more", async () => {
+test("sends the last volume three more times", async () => {
   await startWithStatus({}, REPEAT);
   connect.setVolume(9);
   await sleep(30);
   connect.setVolume(10);
-  await sleep(200);
-  assert.deepEqual(fake.received, ["2fa0130941", "2fa0130a41", "2fa0130a41"]);
+  await sleep(350);
+  assert.deepEqual(fake.received, ["2fa0130941", ...Array(4).fill("2fa0130a41")]);
   assert.deepEqual(logs.filter((line) => line.startsWith("Sent")), [
-    "Sent volume 9", "Sent volume 10", "Sent volume 10 once more",
+    "Sent volume 9", "Sent volume 10", ...Array(3).fill("Sent volume 10 again"),
   ]);
 });
 
 test("a new volume that still waits is not replaced by the previous one", async () => {
-  await startWithStatus({}, { timing: { ...TIMING, commandInterval: 80, volumeRepeat: 50 } });
+  await startWithStatus({}, { timing: { ...TIMING, commandInterval: 80, volumeRepeats: [50] } });
   connect.setVolume(9);
   await sleep(20);
   connect.setVolume(10);
@@ -227,7 +228,7 @@ test("a new volume that still waits is not replaced by the previous one", async 
   assert.deepEqual(fake.received, ["2fa0130941", "2fa0130a41"]);
 });
 
-test("does not send the volume once more after a change that makes it wrong", async () => {
+test("does not send the volume again after a change that makes it wrong", async () => {
   const changes = [
     () => fake.send(event(0x04, 12)), // the remote
     () => fake.send(event(0x03, 1)), // muted with the remote
@@ -244,6 +245,36 @@ test("does not send the volume once more after a change that makes it wrong", as
     await until(() => fake.socket === null);
     fake.received = [];
   }
+});
+
+test("lowers the volume with its own command", async () => {
+  await startWithStatus();
+  connect.setVolume(7);
+  await until(() => fake.received.length === 1);
+  // The speakers turn out to be at a lower volume, so now it has to go up.
+  await sleep(HOLD + 20);
+  fake.send(status({ volume: 5 }));
+  await until(() => fake.received.length === 2);
+  assert.deepEqual(fake.received, ["2fa0140741", "2fa0130741"]);
+});
+
+test("sends the volume again if only one speaker changed", async () => {
+  await startWithStatus();
+  connect.setVolume(10);
+  await sleep(HOLD + 20);
+  fake.send(status({ volume: 10 }), status({ unit: RIGHT, volume: 8 }));
+  await until(() => fake.received.length === 2);
+  assert.equal(connect.state.volume, 10);
+
+  await sleep(HOLD + 20);
+  for (let i = 0; i < 2; i++) {
+    fake.send(status({ volume: 10 }), status({ unit: RIGHT, volume: 10 }));
+  }
+  await sleep(40);
+  // Both confirmed it, so this is a new change and not a lost command.
+  fake.send(status({ volume: 6 }));
+  await until(() => connect.state.volume === 6);
+  assert.equal(fake.received.length, 2);
 });
 
 test("does not send the volume again while muted", async () => {
@@ -493,7 +524,7 @@ test("releases the connection and takes it back", async () => {
   connect.stop();
   assert.equal(connect.state.connected, false);
   await until(() => fake.socket === null);
-  assert.deepEqual(fake.received, ["2fa0130641", "2fa0150221"]); // sent before the release
+  assert.deepEqual(fake.received, ["2fa0140641", "2fa0150221"]); // sent before the release
   await sleep(100);
   assert.equal(fake.connections, 1);
 

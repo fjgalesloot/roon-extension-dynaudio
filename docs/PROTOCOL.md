@@ -77,7 +77,7 @@ All eight ended in `FF`, and no correct frame did. **Ignore a status frame whose
 | `02` | power off | `00` | Measured |
 | `12` | mute | `01` **toggles** mute; `00` unmutes | Measured |
 | `13` | set volume | new volume | Measured |
-| `14` | set volume; the app uses this when lowering it | new volume | Captures |
+| `14` | set volume; the app uses this when lowering it | new volume | Measured for lowering |
 | `15` | select input | input number | Measured |
 
 **Mute is a toggle, so only send `12 01` when the speakers are known to be unmuted.** `12 00` unmutes, and has no effect on speakers that are not muted (measured).
@@ -89,6 +89,25 @@ All eight ended in `FF`, and no correct frame did. **Ignore a status frame whose
 - After a fast volume drag with 5 commands per second, the last commands were 2, 13 (0.2 s later) and 14 (1.3 s later), but the speakers still reported 2.
 - After four volume steps about 0.3 s apart, from 17 to 14, the speakers reported 15. The same command was ignored again 8 s later, and worked 8 s after that.
 - A power off command 1.6 s after power on had no effect: the speakers still reported that they were on 12 s later. They were probably still switching on, which takes about 4.4 s.
+
+#### Lost volume commands
+
+`tools/volume_test.py` sent 64 series of four volume steps, 0.3 or 0.5 s apart, between 9 and 13. In 11 of them the last command had no effect:
+
+| Series | No effect |
+|---|---|
+| lower with `13` | 5 of 16 |
+| lower with `14` | 1 of 16 |
+| raise with `13` | 5 of 32 |
+
+**The commands probably get lost on the wireless link between the Connect and the speakers**, instead of being ignored:
+
+- Once, one speaker reported 9 and the other still 10 after the same command.
+- The failures came in bursts, and up to three commands within 1.5 s were lost together. The last 19 series had none.
+- Some reports were missing too: 9 series got the first one after about 8, 20 or 24 s instead of 4.2 s.
+- A lost command did not arrive later: the next report showed the same volume in all 11 cases.
+
+Because of the bursts, this does not prove that `14` works better than `13`.
 
 After a mute command both speakers report within 0.18 to 0.32 s, also if it was ignored. After a volume command the next report takes about 4.2 s, counted from the last command: while commands keep coming, there seem to be no reports.
 
@@ -130,7 +149,7 @@ The Connect also answers UPnP discovery, as a `MediaRenderer` with its descripti
 
 ## Open questions
 
-- Why does the Connect ignore some volume and mute commands, even 1 s after the previous one?
-- Is code `14` more reliable than `13` for lowering the volume? The app uses it, the extension does not.
+- Do mute commands get lost on the wireless link too, like volume commands?
+- Is code `14` really more reliable than `13` for lowering the volume, and can it also raise it?
 - Does the volume command accept values up to 34?
 - Which buttons send `07` and `09`, and when do they change the input?

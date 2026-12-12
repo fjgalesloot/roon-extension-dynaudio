@@ -174,7 +174,7 @@ The Connect is reported to accept only one connection at a time. The extension k
 
 ### If a volume change has no effect
 
-The Connect ignores some commands. The extension therefore sends the last volume once more after a second, and again if the speakers report another volume.
+Some volume commands have no effect, probably because they get lost on the wireless link between the Connect and the speakers. The extension therefore sends the last volume again after 1, 2 and 4 seconds, and after that if one of the speakers reports another volume. If it happens often, try another place for the Connect, further from your router and other wireless equipment.
 
 If it still goes wrong, set *Logging* to *Detailed* and look in the log after the next time (the times are in UTC):
 
@@ -183,7 +183,7 @@ docker logs --since 10m roon-extension-dynaudio
 ```
 
 - No `Roon: set_volume` line: the request did not reach the extension. Check whether the Roon app was connected.
-- `Roon: set_volume` and `Sent volume`, but `Speaker L reports` another volume: the Connect ignored the command.
+- `Roon: set_volume` and `Sent volume`, but `Speaker L reports` another volume: the command did not reach that speaker. Both speakers report, as `L` and `R`.
 
 ## Security
 
