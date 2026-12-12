@@ -4,7 +4,7 @@ services:
     # Tag defaults to "latest"; set TAG to the git branch to tag a build, e.g.
     #   TAG=$(git rev-parse --abbrev-ref HEAD | tr '/' '-') docker compose build
     # (docker tags cannot contain "/", hence the tr)
-    image: fjgalesloot/roon-extension-dynaudio:${TAG:-latest}
+    image: ghcr.io/fjgalesloot/roon-extension-dynaudio:${TAG:-latest}
     container_name: roon-extension-dynaudio
     # Roon discovers extensions over UDP broadcast, which does not reach a
     # container on the default bridge network.

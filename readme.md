@@ -6,7 +6,7 @@ This is a fork of [naepflin/roon-extension-dynaudio](https://github.com/naepflin
 
 ## Running with Docker
 
-The image is published as [`fjgalesloot/roon-extension-dynaudio`](https://hub.docker.com/r/fjgalesloot/roon-extension-dynaudio).
+The image is published as [`ghcr.io/fjgalesloot/roon-extension-dynaudio`](https://github.com/fjgalesloot/roon-extension-dynaudio/pkgs/container/roon-extension-dynaudio) for `amd64`, `arm64`, `arm/v7` and `arm/v6`, so it runs on PCs, NASes and every Raspberry Pi, including the Pi 1 and Zero. Docker picks the right one automatically. GitHub Actions builds it on every push: `latest` follows `master`, other branches get a tag with the branch name (`/` becomes `-`), and a git tag `v1.2.3` is published as `1.2.3` and `1.2`.
 
 ```
 docker run -d \
@@ -14,7 +14,7 @@ docker run -d \
   --network host \
   --restart unless-stopped \
   -v roon-dynaudio-config:/usr/src/app/config \
-  fjgalesloot/roon-extension-dynaudio
+  ghcr.io/fjgalesloot/roon-extension-dynaudio
 ```
 
 Two things matter here:
@@ -30,7 +30,7 @@ A ready-to-use [docker-compose.yml](docker-compose.yml) is included in this repo
 services:
   roon-extension-dynaudio:
     build: .
-    image: fjgalesloot/roon-extension-dynaudio:${TAG:-latest}
+    image: ghcr.io/fjgalesloot/roon-extension-dynaudio:${TAG:-latest}
     container_name: roon-extension-dynaudio
     network_mode: host
     restart: unless-stopped
@@ -47,7 +47,7 @@ Start it with:
 docker compose up -d
 ```
 
-Because it has both `build:` and `image:`, `docker compose up` builds from the local `Dockerfile` and tags the result `fjgalesloot/roon-extension-dynaudio`. To pull the published image instead of building, run `docker compose pull` (or drop the `build:` line).
+Because it has both `build:` and `image:`, `docker compose up` builds from the local `Dockerfile` and tags the result `ghcr.io/fjgalesloot/roon-extension-dynaudio`. To pull the published image instead of building, run `docker compose pull` (or drop the `build:` line).
 
 #### Tagging a build with the git branch
 
