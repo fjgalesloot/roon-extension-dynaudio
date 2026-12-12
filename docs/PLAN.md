@@ -21,6 +21,7 @@ On its own branch. The extension owns the only connection to the Connect, so Hom
 - [ ] Check every value that arrives over MQTT, as `lib/roon-controls.js` does for Roon: a wrong message may not crash the extension or change the volume.
 - [ ] Describe in the readme how to give the extension its own broker user, with access to only its own topics and its discovery topics.
 - [ ] Announce the entities through MQTT discovery: volume (number), mute and power (switches), input (select), and a switch that releases the connection for the Dynaudio app.
+- [ ] Use the serial number from the [UPnP description](PROTOCOL.md#upnp) as the unique ID, so that Home Assistant keeps recognizing the device when its IP address changes. Decide what to do when the Connect does not answer.
 - [ ] Show the entities as unavailable while the extension or the Connect is not reachable.
 - [ ] Describe the setup in the readme and add the variables to `docker-compose.yml`.
 - [ ] Combine the entities in a template media player in Home Assistant, because MQTT discovery has no media player. Document an example.
@@ -60,4 +61,7 @@ The Extension Manager needs the image on Docker Hub. From a `ghcr.io/...` name i
 
 ## Later
 
+- [ ] Find the Connect automatically through [UPnP](PROTOCOL.md#upnp), so that users do not have to look up its IP address. Best done before the extension is listed in the Extension Manager.
+  - [ ] Keep the IP address setting for networks where the search finds nothing, such as Docker Desktop, and for homes with more than one Connect.
+  - [ ] Only read a description from the device that answered, and check what it contains: any device on the network can answer.
 - [ ] Find out why mute can take 4 to 12 seconds after several quick presses. The log now shows what each speaker reports: either a report is missing, or the two speakers briefly disagree.

@@ -119,9 +119,15 @@ With the IR remote, the volume events go up to 34 (`22`) and stay there (measure
 
 The volume went from 13 to 10 after switching off and on with the IR remote, and from 12 to 10 over TCP. At 8 and at 10 it did not change (one measurement each). It is probably limited to 10 at power on. Always use the volume from the next status.
 
+## UPnP
+
+The Connect also answers UPnP discovery, as a `MediaRenderer` with its description at `http://<address>:8080/description.xml` (measured with `tools/ssdp.py`, from a machine in the same network; from WSL2 nothing was found).
+
+- It reports the model name `Dynaudio Connect`, and a serial number that is the MAC address. The `UDN` ends in the same address. **These can serve as a stable identifier**, and discovery can find the IP address.
+- It does not report the maximum volume of the speakers. The UPnP volume goes from 0 to 100 and is separate: it was 0 while the speakers reported 17.
+
 ## Open questions
 
 - Why does the Connect ignore some volume and mute commands, even 1 s after the previous one?
 - Does the volume command accept values up to 34?
 - Which buttons send `07` and `09`, and when do they change the input?
-- Does the Connect report a UDN or serial number over UPnP? `tools/ssdp.py` got no response from WSL2, not even when asking the Connect directly. It found no other devices either, so this is inconclusive.
