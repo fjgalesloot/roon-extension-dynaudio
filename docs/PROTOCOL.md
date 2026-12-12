@@ -75,19 +75,27 @@ All eight ended in `FF`, and no correct frame did. **Ignore a status frame whose
 |---|---|---|---|
 | `01` | power on | `00` | Measured |
 | `02` | power off | `00` | Measured |
-| `12` | mute | `01` **toggles** mute, `00` unmutes | Measured, except `00` while muted: captures |
+| `12` | mute | `01` **toggles** mute; `00` unmutes | Measured |
 | `13` | set volume | new volume | Measured |
 | `14` | set volume; the app uses this when lowering it | new volume | Captures |
 | `15` | select input | input number | Measured |
 
-`12 01` unmutes speakers that are already muted, so only send it when they are known to be unmuted. `12 00` has no effect on speakers that are not muted (both measured).
+**Mute is a toggle, so only send `12 01` when the speakers are known to be unmuted.** `12 00` unmutes, and has no effect on speakers that are not muted (measured).
+
+**The Connect ignores some commands, so check the result** (measured):
+
+- A second mute command 0.3 s after the first had no effect, twice out of two. With 0.6 to 5 s in between, all 12 pairs worked (`tools/mute_test.py`).
+- During use from Roon, series of 9 and 10 toggles at least 1 s apart still ended in the wrong state. The cause is unknown.
+- After a fast volume drag with 5 commands per second, the last commands were 2, 13 (0.2 s later) and 14 (1.3 s later), but the speakers still reported 2.
+
+After a mute command both speakers report within 0.18 to 0.32 s, also if it was ignored. After a volume command the next report takes about 4.2 s.
 
 There is no direct reply to a command. Time until a status frame showed the result (one measurement each, two for input):
 
 | Command | Time |
 |---|---|
 | input | 0.2 to 0.4 s |
-| mute toggle | 0.2 s |
+| mute and unmute | 0.2 to 0.3 s |
 | power off | 1.3 s |
 | power on | 4.4 s |
 | volume | 4.2 s, with the next regular status |
@@ -111,6 +119,7 @@ The volume went from 13 to 10 after switching off and on with the IR remote, but
 
 ## Open questions
 
+- Why does the Connect ignore some volume and mute commands, even 1 s after the previous one?
 - Does the volume command accept values up to 34?
 - Which buttons send `07` and `09`, and when do they change the input?
 - Does the Connect report a UDN or serial number over UPnP? `tools/ssdp.py` got no response from WSL2, not even when asking the Connect directly. It found no other devices either, so this is inconclusive.

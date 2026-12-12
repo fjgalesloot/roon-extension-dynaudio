@@ -17,6 +17,9 @@ const TIMING = {
   silenceTimeout: 1000,
   reconnectMin: 20,
   reconnectMax: 80,
+  commandInterval: 20,
+  muteReport: 10,
+  muteInterval: 40,
   hold: { power: HOLD, volume: HOLD, muted: HOLD, input: HOLD },
 };
 
@@ -31,6 +34,17 @@ class FakeConnect {
   connections = 0;
   socket = null;
   refuse = false;
+  muted = 0;
+  ignoreMutes = 0; // how many of the next mute commands have no effect
+
+  // Like the real Connect, reports after every mute command, also if ignored.
+  handle(command) {
+    this.received.push(command);
+    if (!command.startsWith("2fa012")) return;
+    if (this.ignoreMutes > 0) this.ignoreMutes--;
+    else this.muted = command.startsWith("2fa01201") ? 1 - this.muted : 0;
+    setTimeout(() => this.socket?.write(status({ muted: this.muted })), 20);
+  }
 
   async listen(port = 0) {
     this.server = net.createServer((socket) => {
@@ -39,7 +53,7 @@ class FakeConnect {
       if (this.socket || this.refuse) return socket.destroy();
       this.socket = socket;
       socket.on("data", (data) => {
-        this.received.push(...new protocol.FrameDecoder().feed(data).map((p) => p.toString("hex")));
+        for (const p of new protocol.FrameDecoder().feed(data)) this.handle(p.toString("hex"));
       });
       socket.on("close", () => (this.socket = null));
     });
@@ -85,8 +99,8 @@ function create(options = {}) {
   return connect;
 }
 
-async function startWithStatus(values) {
-  create().start();
+async function startWithStatus(values, options) {
+  create(options).start();
   await until(() => fake.socket && connect.state.connected);
   fake.send(status(values));
   await until(() => connect.state.power !== null);
@@ -172,12 +186,31 @@ test("ignores an outdated status after a command", async () => {
   assert.equal(connect.state.volume, 15);
 });
 
-test("goes back to the real state if a command had no effect", async () => {
+test("sends the volume again if it had no effect", async () => {
   await startWithStatus();
   connect.setVolume(15);
   await sleep(HOLD + 20);
   fake.send(status({ volume: 8 }));
-  await until(() => connect.state.volume === 8);
+  await until(() => fake.received.length === 2);
+  assert.deepEqual(fake.received, ["2fa0130f41", "2fa0130f41"]);
+  assert.equal(connect.state.volume, 15);
+  assert.ok(
+    logs.includes("Expected volume 15, but the Connect reports 8. Sending it again."),
+    logs.join("\n")
+  );
+});
+
+test("goes back to the real volume after three attempts", async () => {
+  await startWithStatus();
+  connect.setVolume(15);
+  for (let i = 0; i < 3; i++) {
+    assert.equal(connect.state.volume, 15);
+    await sleep(HOLD + 40);
+    fake.send(status({ volume: 8 }));
+    await sleep(40);
+  }
+  assert.equal(connect.state.volume, 8);
+  assert.equal(fake.received.length, 3);
 });
 
 test("a remote change replaces a recent command", async () => {
@@ -187,19 +220,94 @@ test("a remote change replaces a recent command", async () => {
   await until(() => connect.state.volume === 17);
 });
 
-test("never sends the mute toggle when already muted or unsure", async () => {
+test("mutes with a toggle and unmutes with its own command", async () => {
   create().start();
   await until(() => fake.socket && connect.state.connected);
-  assert.equal(connect.setMuted(true), false);
+  assert.equal(connect.setMuted(true), false); // the real state is still unknown
   fake.send(status());
   await until(() => connect.state.muted === false);
 
-  assert.equal(connect.setMuted(true), true);
-  assert.equal(connect.setMuted(true), true);
+  for (const muted of [false, true, true, false, false]) {
+    assert.equal(connect.setMuted(muted), true);
+    assert.equal(connect.state.muted, muted);
+    await sleep(60);
+  }
+  assert.deepEqual(fake.received, ["2fa0120141", "2fa0120041"]);
+  assert.equal(fake.muted, 0);
+});
+
+test("spreads out quick volume commands and sends only the last", async () => {
+  await startWithStatus({}, { timing: { ...TIMING, commandInterval: 60 } });
+  const start = performance.now();
+  for (const volume of [9, 10, 11, 12]) connect.setVolume(volume);
+  assert.equal(connect.state.volume, 12);
+  await until(() => fake.received.length === 2);
+  assert.ok(performance.now() - start >= 55);
+  assert.deepEqual(fake.received, ["2fa0130941", "2fa0130c41"]);
+});
+
+test("quick mute presses end in the last state, also if commands are ignored", async () => {
+  for (const ignored of [0, 1, 2]) {
+    for (const presses of [1, 2, 3, 6, 7]) {
+      fake.muted = 0;
+      fake.ignoreMutes = ignored;
+      await startWithStatus();
+      for (let i = 1; i <= presses; i++) {
+        connect.setMuted(i % 2 === 1);
+        await sleep(5);
+      }
+      await sleep(180);
+      const name = `${presses} presses, ${ignored} ignored`;
+      assert.equal(fake.muted, presses % 2, name);
+      assert.equal(connect.state.muted, presses % 2 === 1, name);
+      connect.stop();
+      await until(() => fake.socket === null);
+    }
+  }
+});
+
+test("gives up on mute after three attempts", async () => {
+  fake.ignoreMutes = Infinity;
+  await startWithStatus();
+  connect.setMuted(true);
+  await until(() => connect.state.muted === false);
+  assert.equal(fake.received.length, 3);
+  assert.ok(logs.some((line) => line.startsWith("Gave up on muted true")), logs.join("\n"));
+});
+
+test("does not toggle mute again without a report", async () => {
+  await startWithStatus();
+  fake.handle = (command) => fake.received.push(command); // never reports
+  connect.setMuted(true);
+  await sleep(100);
+  assert.equal(fake.received.length, 1);
+  fake.send(status({ muted: 0 }));
+  await until(() => fake.received.length === 2);
+});
+
+test("a status cannot contradict a command that still has to be sent", async () => {
+  const hold = { power: 5, volume: 5, muted: 5, input: 5 };
+  await startWithStatus({}, { timing: { ...TIMING, commandInterval: 100, hold } });
+  connect.setInput(Input.LINE);
+  connect.setVolume(15);
+  await sleep(30);
+  fake.send(status({ input: Input.LINE, volume: 8 }), event(0x03, 1));
+  await until(() => connect.state.muted);
+  assert.equal(connect.state.volume, 15);
+  await until(() => fake.received.length === 2);
+});
+
+test("the remote replaces commands that still have to be sent", async () => {
+  await startWithStatus();
+  connect.setVolume(9);
+  connect.setVolume(10);
+  connect.setMuted(true);
   connect.setMuted(false);
-  connect.setMuted(false);
-  await until(() => fake.received.length === 3);
-  assert.deepEqual(fake.received, ["2fa0120141", "2fa0120041", "2fa0120041"]);
+  fake.send(event(0x03, 1), event(0x04, 12));
+  await until(() => connect.state.volume === 12);
+  await sleep(100);
+  assert.deepEqual(fake.received, ["2fa0130941", "2fa0120141"]);
+  assert.equal(connect.state.muted, true);
 });
 
 test("refuses commands while not connected", () => {
@@ -245,10 +353,11 @@ test("explains a refused connection", async () => {
 test("releases the connection and takes it back", async () => {
   await startWithStatus();
   connect.setVolume(6);
+  connect.setInput(Input.LINE); // still waiting
   connect.stop();
   assert.equal(connect.state.connected, false);
   await until(() => fake.socket === null);
-  assert.deepEqual(fake.received, ["2fa0130641"]); // sent before the release
+  assert.deepEqual(fake.received, ["2fa0130641", "2fa0150221"]); // sent before the release
   await sleep(100);
   assert.equal(fake.connections, 1);
 
@@ -266,4 +375,23 @@ test("stops while waiting to reconnect", async () => {
   const { connections } = fake;
   await sleep(150);
   assert.equal(fake.connections, connections);
+});
+
+test("switches to another zone", async () => {
+  await startWithStatus();
+  connect.configure({ host: "127.0.0.1", zone: Zone.RED }); // nothing changed
+  assert.equal(connect.state.volume, 8);
+
+  connect.configure({ host: "127.0.0.1", zone: Zone.GREEN });
+  assert.equal(connect.running, true);
+  assert.equal(connect.state.volume, null);
+  await until(() => fake.connections === 2 && fake.socket && connect.state.connected);
+  fake.send(status({ volume: 3 }), status({ zone: Zone.GREEN, volume: 20 }));
+  await until(() => connect.state.volume === 20);
+});
+
+test("stays released when reconfigured", async () => {
+  create();
+  connect.configure({ host: "127.0.0.1", zone: Zone.GREEN });
+  assert.equal(connect.running, false);
 });

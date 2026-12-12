@@ -1,8 +1,10 @@
 # Roon extension for Dynaudio Connect
 
-This Roon extension provides volume control and automatic source switching to Dynaudio Connect.
+This Roon extension controls speakers linked to a Dynaudio Connect, such as the Xeo 30:
 
-This is a fork of [naepflin/roon-extension-dynaudio](https://github.com/naepflin/roon-extension-dynaudio) that adds a Docker image and a restart mechanism.
+- volume and mute, including changes made with the IR remote
+- switching the speakers on and selecting the right input when playback starts
+- standby
 
 ## Running with Docker
 
@@ -119,15 +121,33 @@ Run in the background:
 
 Once the extension is running, enable it in Roon under *Settings → Extensions* and open its settings:
 
-- **IP Address** — the IP of the Dynaudio Connect.
-- **Zone** — the Connect zone (Red, Green or Blue) to control.
-- **Input Source** — the input the Connect should switch to.
-- **Initial Volume** — volume (0–31) the extension assumes at startup.
-- **Keep-alive zone override** — leave blank to auto-detect the Roon zone this volume control is linked to. The extension holds the TCP connection to the Connect open while that zone is playing, and releases it otherwise so other systems can connect.
+- **IP Address**: the IP address of the Dynaudio Connect. Give it a fixed address in your router.
+- **Zone**: the Connect zone (Red, Green or Blue) to control.
+- **Input Source**: the input that Roon plays through. It is selected when playback starts.
+- **Connection**: set this to *Released for the Dynaudio app* when you want to use that app, and back to *Connected* afterwards. Restarting the extension also takes the connection back.
 
 Then assign "Dynaudio Connect" as the volume control (and source control) of your zone under *Settings → Audio → Device setup*.
 
+### Upgrading from version 2 or older
+
+The extension has a new ID, so Roon sees it as a new extension. Enable it under *Settings → Extensions* and choose "Dynaudio Connect" again as the volume and source control of your zone. The extension's own settings, such as the IP address, are kept.
+
+### The connection to the Connect
+
+The Connect is reported to accept only one connection at a time. The extension keeps that connection open, because that is how it hears about changes made with the remote. After it connects, it can take several seconds before the real volume appears in Roon.
+
+## Development
+
+```
+npm install
+npm test
+```
+
+[docs/PROTOCOL.md](docs/PROTOCOL.md) describes the protocol and how each detail is known. The scripts in [tools](tools) were used to measure it.
+
 ## Acknowledgements
+
+Forked from [naepflin/roon-extension-dynaudio](https://github.com/naepflin/roon-extension-dynaudio) by Ivo Näpflin, who wrote the original extension in 2018. The connection, protocol and Roon code have since been rewritten.
 
 Shoutout to Muffinman whose [Dynaudio Connect API](https://github.com/therealmuffin/dynaudio-connect-api) has made it much easier to build this extension.
 
