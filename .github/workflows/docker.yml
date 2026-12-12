@@ -3,7 +3,6 @@ name: Docker image
 on:
   push:
     branches: ["**"]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -37,10 +36,28 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      release: ${{ steps.version.outputs.release }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      # On master, a version in package.json that has no git tag yet is a new
+      # release. A tag on this same commit counts too, for example in a re-run.
+      - name: Look for a new version
+        id: version
+        if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+        run: |
+          tag="v$(node -p 'require("./package.json").version')"
+          refs=$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")
+          tagged=$(tail -n 1 <<< "$refs" | cut -f 1)
+          if [ -z "$tagged" ] || [ "$tagged" = "$GITHUB_SHA" ]; then
+            echo "release=$tag" >> "$GITHUB_OUTPUT"
+            echo "::notice::Releasing $tag"
+          else
+            echo "::notice::$tag was already released, so only latest is updated"
+          fi
 
       - uses: docker/setup-buildx-action@v4
 
@@ -52,7 +69,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # master -> latest, other branches -> branch name ("/" becomes "-"),
-      # v1.2.3 -> 1.2.3 and 1.2
+      # a new version 1.2.3 on master -> also 1.2.3 and 1.2
       - uses: docker/metadata-action@v6
         id: meta
         with:
@@ -62,8 +79,8 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=ref,event=branch,enable=${{ github.ref_name != github.event.repository.default_branch }}
             type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},value=${{ steps.version.outputs.release }},enable=${{ steps.version.outputs.release != '' }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.release }},enable=${{ steps.version.outputs.release != '' }}
 
       # No QEMU needed: the Dockerfile only runs commands on the build platform.
       - uses: docker/build-push-action@v7
@@ -75,3 +92,24 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Only after the image was published, so that a failed release can be re-run.
+  # This also creates the git tag.
+  release:
+    needs: image
+    if: needs.image.outputs.release != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.image.outputs.release }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG already exists"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          fi

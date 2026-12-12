@@ -8,7 +8,7 @@ This Roon extension controls speakers linked to a Dynaudio Connect, such as the 
 
 ## Running with Docker
 
-The image is published as [`ghcr.io/fjgalesloot/roon-extension-dynaudio`](https://github.com/fjgalesloot/roon-extension-dynaudio/pkgs/container/roon-extension-dynaudio) for `amd64`, `arm64`, `arm/v7` and `arm/v6`, so it runs on PCs, NASes and every Raspberry Pi, including the Pi 1 and Zero. Docker picks the right one automatically. GitHub Actions builds it on every push: `latest` follows `master`, other branches get a tag with the branch name (`/` becomes `-`), and a git tag `v1.2.3` is published as `1.2.3` and `1.2`.
+The image is published as [`ghcr.io/fjgalesloot/roon-extension-dynaudio`](https://github.com/fjgalesloot/roon-extension-dynaudio/pkgs/container/roon-extension-dynaudio) for `amd64`, `arm64`, `arm/v7` and `arm/v6`, so it runs on PCs, NASes and every Raspberry Pi, including the Pi 1 and Zero. Docker picks the right one automatically. GitHub Actions builds it on every push: `latest` follows `master`, other branches get a tag with the branch name (`/` becomes `-`), and a new version `1.2.3` on `master` is also published as `1.2.3` and `1.2`.
 
 ```
 docker run -d \
@@ -136,6 +136,14 @@ The Connect is reported to accept only one connection at a time. The extension k
 npm install
 npm test
 ```
+
+To release a version, raise the version number and get that change into `master`:
+
+```
+npm version minor --no-git-tag-version
+```
+
+GitHub Actions sees that the version in `package.json` has no git tag yet. It publishes the image as, for example, `3.1.0` and `3.1` besides `latest`, and then creates the GitHub release `v3.1.0` with its git tag and a list of changes. Roon shows the same version. Without a new version number, only `latest` is updated.
 
 [docs/PROTOCOL.md](docs/PROTOCOL.md) describes the protocol and how each detail is known. The scripts in [tools](tools) were used to measure it.
 

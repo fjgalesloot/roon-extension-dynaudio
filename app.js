@@ -8,6 +8,7 @@ const RoonApiVolumeControl = require("node-roon-api-volume-control");
 const { DynaudioConnect } = require("./lib/connect");
 const { provideControls } = require("./lib/roon-controls");
 const { makeLayout, normalize } = require("./lib/settings");
+const { version } = require("./package.json");
 
 function log(message) {
   console.log(`${new Date().toISOString()} ${message}`);
@@ -18,7 +19,7 @@ const roon = new RoonApi({
   // enable it again and choose the volume and source control of their zone again.
   extension_id: "nl.fjgalesloot.dynaudio",
   display_name: "Dynaudio Volume Control",
-  display_version: "3.0.0",
+  display_version: version,
   publisher: "Floris Jan Galesloot",
   email: "fjgalesloot@users.noreply.github.com",
   website: "https://github.com/fjgalesloot/roon-extension-dynaudio",

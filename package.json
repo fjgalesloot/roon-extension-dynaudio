@@ -1,6 +1,6 @@
 {
     "name": "roon-extension-dynaudio",
-    "version": "1.0.0",
+    "version": "3.0.0",
     "description": "Roon Dynaudio Volume Control",
     "main": "app.js",
     "scripts": {
