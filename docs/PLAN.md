@@ -4,9 +4,9 @@ What still has to be done. Open questions about the protocol are in [PROTOCOL.md
 
 ## 1. Release 3.0.0
 
-- [ ] Check on real speakers: starting playback from standby switches them on and selects the input.
+- [x] Check on real speakers: starting playback from standby switches them on and selects the input.
 - [ ] Check on real speakers: volumes above 25, up to 34, set from Roon.
-- [ ] Create a Docker Hub access token and save it as the secret `DOCKERHUB_TOKEN` in the GitHub repository. Without it no image is published.
+- [x] Create a Docker Hub access token and save it as the secret `DOCKERHUB_TOKEN` in the GitHub repository. Without it no image is published.
 - [ ] Merge [PR #2](https://github.com/fjgalesloot/roon-extension-dynaudio/pull/2) into `master`.
 - [ ] Check the first automatic release: image tags `latest`, `3.0.0` and `3.0` on both `ghcr.io` and Docker Hub, and the GitHub release `v3.0.0`.
 - [ ] Use `latest` at home instead of `connect-protocol`, then delete that branch and its image tag.
@@ -55,4 +55,4 @@ The Extension Manager needs the image on Docker Hub. From a `ghcr.io/...` name i
 
 ## Later
 
-- [ ] Find out why mute can take 4 to 12 seconds after several quick presses. Start by logging the status reports per speaker: either a report is missing, or the two speakers briefly disagree.
+- [ ] Find out why mute can take 4 to 12 seconds after several quick presses. The log now shows what each speaker reports: either a report is missing, or the two speakers briefly disagree.

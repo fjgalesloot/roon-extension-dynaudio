@@ -52,17 +52,20 @@ let volume;
 let source;
 let controls;
 let wanted;
+let startTime;
 
 beforeEach(() => {
   connect = new FakeConnect();
   volume = new FakeService();
   source = new FakeService();
   wanted = Input.COAX;
+  startTime = 10000;
   controls = provideControls({
     connect,
     volumeService: volume,
     sourceService: source,
     getInput: () => wanted,
+    getStartTime: () => startTime,
   });
 });
 
@@ -71,6 +74,13 @@ function call(service, method, ...args) {
   service.device[method]({ send_complete: (name) => replies.push(name) }, ...args);
   assert.equal(replies.length, 1, "Roon needs exactly one reply");
   return replies[0];
+}
+
+// Returns the list that the reply will be added to.
+function request(method) {
+  const replies = [];
+  source.device[method]({ send_complete: (name) => replies.push(name) });
+  return replies;
 }
 
 test("shows the real state in Roon", () => {
@@ -139,26 +149,71 @@ test("selects the input when playback starts", () => {
   assert.deepEqual(connect.commands, [["input", Input.COAX]]);
 });
 
-test("switches the speakers on first, then selects the input", (t) => {
+test("lets Roon wait until the speakers can play", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   connect.set({ ...ON, power: false, input: Input.LINE });
-  assert.equal(call(source, "convenience_switch"), "Success");
-  assert.equal(call(source, "convenience_switch"), "Success"); // still waking up
+  source.updates = [];
+  const first = request("convenience_switch");
+  const second = request("convenience_switch");
   assert.deepEqual(connect.commands, [["power", true]]);
+  t.mock.timers.tick(5000);
+  assert.deepEqual(connect.commands, [["power", true], ["input", Input.COAX]]);
+  t.mock.timers.tick(4999);
+  assert.deepEqual([first, second], [[], []]);
+  assert.deepEqual(source.updates, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(source.updates, [{ status: "selected" }]);
+  assert.deepEqual([first, second], [["Success"], ["Success"]]);
+  assert.equal(call(source, "convenience_switch"), "Success"); // awake, so no wait
+});
+
+test("can start the music without waiting", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  startTime = 0;
+  connect.set({ ...ON, power: false, input: Input.LINE });
+  const replies = request("convenience_switch");
+  t.mock.timers.tick(0);
+  assert.deepEqual(replies, ["Success"]);
+  assert.equal(call(source, "convenience_switch"), "Success");
   t.mock.timers.tick(5000);
   assert.deepEqual(connect.commands, [["power", true], ["input", Input.COAX]]);
 });
 
-test("does not select the input if the speakers were switched off again", (t) => {
+test("tells Roon when the speakers did not switch on", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  assert.equal(call(source, "convenience_switch"), "Failed"); // not connected
+  connect.set({ ...ON, power: false });
+  const replies = request("convenience_switch");
+  connect.set({ power: false });
+  t.mock.timers.tick(10000);
+  assert.deepEqual(replies, ["Failed"]);
+});
+
+test("standby stops switching on", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   connect.set({ ...ON, power: false, input: Input.LINE });
-  call(source, "convenience_switch");
+  const replies = request("convenience_switch");
   assert.equal(call(source, "standby"), "Success");
-  t.mock.timers.tick(10000);
+  assert.deepEqual(replies, ["Failed"]);
+  t.mock.timers.tick(20000);
+  assert.deepEqual(replies, ["Failed"]);
   assert.deepEqual(connect.commands, [["power", true], ["power", false]]);
 });
 
-test("the standby button switches off and on", () => {
+test("also waits after leaving standby with the standby button", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  connect.set({ ...ON, power: false });
+  assert.equal(call(source, "standby"), "Success");
+  const replies = request("convenience_switch");
+  t.mock.timers.tick(9999);
+  assert.deepEqual(replies, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(replies, ["Success"]);
+  assert.deepEqual(connect.commands, [["power", true]]);
+});
+
+test("the standby button switches off and on", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   connect.set(ON);
   assert.equal(call(source, "standby"), "Success");
   assert.equal(call(source, "standby"), "Success");

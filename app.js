@@ -63,6 +63,7 @@ const controls = provideControls({
   volumeService,
   sourceService,
   getInput: () => settings.source,
+  getStartTime: () => settings.startTime * 1000,
 });
 
 if (makeLayout(settings, true).has_error) {

@@ -7,17 +7,21 @@ const { Zone, Input } = require("../lib/protocol");
 const { makeLayout, normalize } = require("../lib/settings");
 
 test("uses defaults when nothing was saved", () => {
-  assert.deepEqual(normalize(undefined), { ip: "", zone: Zone.RED, source: Input.USB });
+  assert.deepEqual(normalize(undefined), {
+    ip: "", zone: Zone.RED, source: Input.USB, startTime: 10,
+  });
 });
 
 test("keeps the settings of older versions that still exist", () => {
   const old = { ip: " 192.0.2.10 ", zone: 2, source: 4, initialvolume: 5, keepalivezone: "" };
-  assert.deepEqual(normalize(old), { ip: "192.0.2.10", zone: Zone.GREEN, source: Input.COAX });
+  assert.deepEqual(normalize(old), {
+    ip: "192.0.2.10", zone: Zone.GREEN, source: Input.COAX, startTime: 10,
+  });
 });
 
 test("replaces impossible values", () => {
-  assert.deepEqual(normalize({ ip: null, zone: 9, source: "x" }), {
-    ip: "", zone: Zone.RED, source: Input.USB,
+  assert.deepEqual(normalize({ ip: null, zone: 9, source: "x", startTime: -1 }), {
+    ip: "", zone: Zone.RED, source: Input.USB, startTime: 10,
   });
 });
 

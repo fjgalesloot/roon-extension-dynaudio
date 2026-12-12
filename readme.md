@@ -118,6 +118,7 @@ Once the extension is running, enable it in Roon under *Settings → Extensions*
 - **IP Address**: the IP address of the Dynaudio Connect. Give it a fixed address in your router.
 - **Zone**: the Connect zone (Red, Green or Blue) to control.
 - **Input Source**: the input that Roon plays through. It is selected when playback starts.
+- **Wait for speakers to switch on**: how long Roon is asked to wait with the music when the speakers were in standby. Increase it if you miss the beginning, and decrease it if the silence is too long.
 - **Connection**: set this to *Released for the Dynaudio app* when you want to use that app, and back to *Connected* afterwards. Restarting the extension also takes the connection back.
 
 Then assign "Dynaudio Connect" as the volume control (and source control) of your zone under *Settings → Audio → Device setup*.

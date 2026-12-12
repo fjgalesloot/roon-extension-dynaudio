@@ -88,6 +88,8 @@ All eight ended in `FF`, and no correct frame did. **Ignore a status frame whose
 - During use from Roon, series of 9 and 10 toggles at least 1 s apart still ended in the wrong state. The cause is unknown.
 - After a fast volume drag with 5 commands per second, the last commands were 2, 13 (0.2 s later) and 14 (1.3 s later), but the speakers still reported 2.
 
+- A power off command 1.6 s after power on had no effect: the speakers still reported that they were on 12 s later. They were probably still switching on, which takes about 4.4 s.
+
 After a mute command both speakers report within 0.18 to 0.32 s, also if it was ignored. After a volume command the next report takes about 4.2 s.
 
 There is no direct reply to a command. Time until a status frame showed the result (one measurement each, two for input):
@@ -115,7 +117,7 @@ With the IR remote, the volume events go up to 34 (`22`) and stay there (measure
 
 ## Volume after power on
 
-The volume went from 13 to 10 after switching off and on with the IR remote, but stayed at 8 after doing the same over TCP (one measurement each). It may be limited to 10 at power on. Always use the volume from the next status.
+The volume went from 13 to 10 after switching off and on with the IR remote, and from 12 to 10 over TCP. At 8 and at 10 it did not change (one measurement each). It is probably limited to 10 at power on. Always use the volume from the next status.
 
 ## Open questions
 

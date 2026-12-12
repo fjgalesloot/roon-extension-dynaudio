@@ -20,7 +20,7 @@ const TIMING = {
   commandInterval: 20,
   muteReport: 10,
   muteInterval: 40,
-  hold: { power: HOLD, volume: HOLD, muted: HOLD, input: HOLD },
+  hold: { powerOn: HOLD, powerOff: HOLD, volume: HOLD, muted: HOLD, input: HOLD },
 };
 
 const status = ({ zone = Zone.RED, power = 1, volume = 8, muted = 0, input = Input.COAX } = {}) =>
@@ -200,6 +200,44 @@ test("sends the volume again if it had no effect", async () => {
   );
 });
 
+test("sends standby again if it was ignored while switching on", async () => {
+  await startWithStatus({ power: 0 });
+  connect.setPower(true);
+  connect.setPower(false);
+  await sleep(HOLD + 40);
+  fake.send(status({ power: 1 }));
+  await until(() => fake.received.length === 3);
+  assert.deepEqual(fake.received, ["2fa00100f1", "2fa00200f1", "2fa00200f1"]);
+  assert.equal(connect.state.power, false);
+
+  await sleep(HOLD + 40);
+  fake.send(status({ power: 0 }), status({ power: 0 }));
+  await sleep(40);
+  assert.equal(fake.received.length, 3);
+});
+
+test("does not undo a change made with the remote", async () => {
+  await startWithStatus();
+  connect.setPower(false);
+  fake.send(event(0x01));
+  await until(() => connect.state.power === true);
+  await sleep(HOLD + 20);
+  fake.send(status({ power: 0 }));
+  await until(() => connect.state.power === false);
+  await sleep(40);
+  assert.equal(fake.received.length, 1);
+});
+
+test("logs what each speaker reports, but only changes", async () => {
+  await startWithStatus();
+  fake.send(status(), status({ volume: 9 }), status({ volume: 9 }));
+  await until(() => connect.state.volume === 9);
+  assert.deepEqual(logs.filter((line) => line.startsWith("Speaker")), [
+    "Speaker L reports power true, volume 8, muted false, input 4",
+    "Speaker L reports power true, volume 9, muted false, input 4",
+  ]);
+});
+
 test("goes back to the real volume after three attempts", async () => {
   await startWithStatus();
   connect.setVolume(15);
@@ -286,7 +324,7 @@ test("does not toggle mute again without a report", async () => {
 });
 
 test("a status cannot contradict a command that still has to be sent", async () => {
-  const hold = { power: 5, volume: 5, muted: 5, input: 5 };
+  const hold = { powerOn: 5, powerOff: 5, volume: 5, muted: 5, input: 5 };
   await startWithStatus({}, { timing: { ...TIMING, commandInterval: 100, hold } });
   connect.setInput(Input.LINE);
   connect.setVolume(15);
