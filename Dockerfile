@@ -19,5 +19,10 @@ RUN mkdir -p config && ln -sf /usr/src/app/config/config.json config.json
 FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498
 WORKDIR /usr/src/app
 COPY --from=build /usr/src/app ./
+# Only passed to local builds, see the readme. Roon and the log then show the
+# commit after the version. Published images get their label from GitHub Actions.
+ARG COMMIT=
+ENV COMMIT=$COMMIT
+LABEL org.opencontainers.image.revision=$COMMIT
 # Alpine has no bash
 CMD ["sh","docker-start.sh"]

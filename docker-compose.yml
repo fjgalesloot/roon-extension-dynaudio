@@ -1,6 +1,10 @@
 services:
   roon-extension-dynaudio:
-    build: .
+    build:
+      context: .
+      args:
+        # Set COMMIT to see in Roon which build is running, see the readme.
+        COMMIT: ${COMMIT:-}
     # Tag defaults to "latest"; set TAG to the git branch to tag a build, e.g.
     #   TAG=$(git rev-parse --abbrev-ref HEAD | tr '/' '-') docker compose build
     # (docker tags cannot contain "/", hence the tr)

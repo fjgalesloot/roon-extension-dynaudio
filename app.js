@@ -11,6 +11,10 @@ const { guardRoon } = require("./lib/roon-guard");
 const { makeLayout, normalize } = require("./lib/settings");
 const { version } = require("./package.json");
 
+// Only set in images that were built locally, to see which build is running.
+const commit = process.env.COMMIT;
+const displayVersion = commit ? `${version} (${commit})` : version;
+
 // Messages can contain text from other devices, so control characters are removed.
 function log(message) {
   console.log(`${new Date().toISOString()} ${message.replace(/\p{Cc}/gu, "?")}`);
@@ -25,7 +29,7 @@ const roon = new RoonApi({
   // enable it again and choose the volume and source control of their zone again.
   extension_id: "nl.fjgalesloot.dynaudio",
   display_name: "Dynaudio Volume Control",
-  display_version: version,
+  display_version: displayVersion,
   publisher: "Floris Jan Galesloot",
   email: "fjgalesloot@users.noreply.github.com",
   website: "https://github.com/fjgalesloot/roon-extension-dynaudio",
@@ -36,6 +40,8 @@ const roon = new RoonApi({
   core_unpaired: (core) => log(`Lost Roon server ${nameOf(core)}`),
 });
 guardRoon(roon, { roonHost: process.env.ROON_HOST?.trim(), log });
+
+log(`Starting version ${displayVersion}`);
 
 let settings = normalize(roon.load_config("settings"));
 

@@ -83,6 +83,28 @@ Run the last command again after changing the source. Or without compose:
 docker build -t roon-extension-dynaudio .
 ```
 
+#### Showing the commit in Roon
+
+To check that Roon uses your new build, pass the commit:
+
+```
+COMMIT=$(git describe --always --dirty --exclude '*') docker compose up -d --build
+```
+
+In PowerShell:
+
+```
+$env:COMMIT = git describe --always --dirty --exclude '*'; docker compose up -d --build
+```
+
+Roon then shows a version such as `3.0.0 (d659d19)` under *Settings → Extensions*, and so does the first line of `docker logs roon-extension-dynaudio`. With changes that are not committed yet, it is `3.0.0 (d659d19-dirty)`. Without `COMMIT`, only the version is shown.
+
+The published images always show only the version. To see the commit of any image, also a published one:
+
+```
+docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' roon-extension-dynaudio
+```
+
 #### Tagging a build with the git branch
 
 The tag comes from the `TAG` variable and defaults to `latest`. Set it to the current branch to keep branch builds apart:
