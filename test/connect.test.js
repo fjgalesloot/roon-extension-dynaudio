@@ -382,10 +382,12 @@ test("switches to another zone", async () => {
   connect.configure({ host: "127.0.0.1", zone: Zone.RED }); // nothing changed
   assert.equal(connect.state.volume, 8);
 
+  const oldSocket = fake.socket;
   connect.configure({ host: "127.0.0.1", zone: Zone.GREEN });
   assert.equal(connect.running, true);
   assert.equal(connect.state.volume, null);
-  await until(() => fake.connections === 2 && fake.socket && connect.state.connected);
+  // The new connection is refused if it arrives before the old one is closed.
+  await until(() => fake.socket && fake.socket !== oldSocket && connect.state.connected);
   fake.send(status({ volume: 3 }), status({ zone: Zone.GREEN, volume: 20 }));
   await until(() => connect.state.volume === 20);
 });
