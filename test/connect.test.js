@@ -228,6 +228,27 @@ test("does not undo a change made with the remote", async () => {
   assert.equal(fake.received.length, 1);
 });
 
+test("does not undo an input chosen with the remote", async () => {
+  // The button can be pressed after the command was sent, or while it waits.
+  for (const waiting of [false, true]) {
+    await startWithStatus({ input: Input.LINE }, { timing: { ...TIMING, commandInterval: 60 } });
+    if (waiting) connect.setVolume(9);
+    connect.setInput(Input.COAX);
+    const sent = waiting ? ["2fa0130921"] : ["2fa0150441"];
+    await until(() => fake.received.length === 1);
+    fake.send(event(0x08), status({ input: Input.OPTICAL, volume: waiting ? 9 : 8 }));
+    await until(() => connect.state.input === Input.OPTICAL);
+    await sleep(HOLD + 20);
+    fake.send(status({ input: Input.OPTICAL, volume: waiting ? 9 : 8 }));
+    await sleep(80);
+    assert.equal(connect.state.input, Input.OPTICAL);
+    assert.deepEqual(fake.received, sent);
+    connect.stop();
+    await until(() => fake.socket === null);
+    fake.received = [];
+  }
+});
+
 test("logs what each speaker reports, but only changes", async () => {
   await startWithStatus();
   fake.send(status(), status({ volume: 9 }), status({ volume: 9 }));
