@@ -69,6 +69,21 @@ Some status frames have wrong contents but a **correct checksum**, so the checks
 
 All eight ended in `FF`, and no correct frame did. **Ignore a status frame whose last payload byte is `FF`.** Otherwise the speakers briefly appear to be off, or on another input.
 
+That is not enough. These reports did not end in `FF` (seen in the log during 16 hours of normal use, which did not record all bytes):
+
+| Report | Actual state |
+|---|---|
+| volume 138 | volume 10 |
+| volume 141 | volume 13 |
+| speaker `CC`, seen twice | speaker `4C` (L) |
+| speaker `D2` | speaker `52` (R) |
+| off, input Line | on, input Coax |
+
+- In the first four, only the highest bit is wrong. Such a frame can be recognized, because no field uses that bit, but the rest of it cannot be trusted either.
+- **The last one looks like a normal report.** Roon stopped the music because of it. Accept a change that has no other explanation only after a second report with the same value. Both speakers report within about 0.1 s of each other.
+- The checksum is correct, so the damage happens before the Connect calculates it, probably on the wireless link from the speakers.
+- In some frames all bits seem to have moved one place to the right: volume 8 became 4, input 4 became 2, power 1 became 0 and `55` became `2A`. This is not proven. With the setting "Logging" on "Detailed", the extension logs the bytes of damaged frames.
+
 ## Commands: `2F A0 <code> <value> <SV>`
 
 | Code | Meaning | Value | Source |

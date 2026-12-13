@@ -159,7 +159,7 @@ Once the extension is running, enable it in Roon under *Settings → Extensions*
 - **Zone**: the Connect zone (Red, Green or Blue) to control.
 - **Input Source**: the input that Roon plays through. It is selected when playback starts.
 - **Wait for speakers to switch on**: how long Roon is asked to wait with the music when the speakers were in standby. Increase it if you miss the beginning, and decrease it if the silence is too long.
-- **Logging**: set this to *Detailed* to investigate a problem, such as a volume change that had no effect. The log then also shows each request from Roon and each use of the remote. It takes effect immediately.
+- **Logging**: set this to *Detailed* to investigate a problem, such as a volume change that had no effect. The log then also shows each request from Roon, each use of the remote, and the damaged reports from the speakers that the extension ignored. It takes effect immediately.
 - **Connection**: set this to *Released for the Dynaudio app* when you want to use that app, and back to *Connected* afterwards. Restarting the extension also takes the connection back.
 
 Then assign "Dynaudio Connect" as the volume control (and source control) of your zone under *Settings → Audio → Device setup*.

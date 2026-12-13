@@ -121,10 +121,18 @@ test("sets the volume from Roon", () => {
   assert.equal(call(volume, "set_volume", "relative", -2), "Success");
   assert.equal(call(volume, "set_volume", "relative_step", 1), "Success");
   assert.equal(call(volume, "set_volume", "absolute", 20.4), "Success");
-  assert.equal(call(volume, "set_volume", "absolute", 99), "Success");
+  assert.equal(call(volume, "set_volume", "absolute", 34), "Success");
   assert.equal(call(volume, "set_volume", "relative", 1), "Success"); // already at the maximum
   assert.equal(call(volume, "set_volume", "absolute", -3), "Success");
   assert.deepEqual(connect.commands.map(([, value]) => value), [15, 13, 14, 20, 34, 0]);
+});
+
+test("refuses a volume above the maximum", () => {
+  connect.set(ON);
+  for (const value of [35, 99, 137]) {
+    assert.equal(call(volume, "set_volume", "absolute", value), "Failed");
+  }
+  assert.deepEqual(connect.commands, []);
 });
 
 test("fails instead of guessing while the volume is unknown", () => {

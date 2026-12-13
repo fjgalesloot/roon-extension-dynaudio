@@ -94,7 +94,9 @@ test("parses events", () => {
   for (const [payload, expected] of cases) assert.deepEqual(parse(payload), expected, payload);
 });
 
-test("ignores damaged status frames, all received from a real Connect", () => {
+const DAMAGED = { type: "damaged" };
+
+test("recognizes damaged status frames, all received from a real Connect", () => {
   for (const payload of [
     "31 52 68 01 08 04 00 FF FF FF",
     "31 52 68 01 04 02 FF FF FF FF",
@@ -102,7 +104,20 @@ test("ignores damaged status frames, all received from a real Connect", () => {
     "31 4C D7 01 08 04 01 00 FF FF",
     "31 4C D7 01 08 04 01 00 2A FF",
     "31 4C D7 01 0B 04 01 80 FF FF",
-  ]) assert.equal(parse(payload), null, payload);
+  ]) assert.deepEqual(parse(payload), DAMAGED, payload);
+});
+
+test("recognizes impossible values as damage", () => {
+  for (const payload of [
+    "31 4C D7 01 8A 04 01 00 55 FA", // volume 10 with the highest bit set
+    "31 4C D7 01 23 04 01 00 55 FA", // volume 35
+    "31 CC D7 01 0A 04 01 00 55 FA", // speaker L with the highest bit set
+    "31 52 68 01 08 84 01 00 54 FA", // input
+    "31 52 68 00 08 04 01 00 54 FA", // unknown zone
+    "31 52 68 01 08 04 02 00 54 FA", // power
+    "31 52 68 01 08 04 01 80 54 FA", // mute
+    "2E A0 04 8A 31 00 00 E4", // volume event
+  ]) assert.deepEqual(parse(payload), DAMAGED, payload);
 });
 
 test("ignores unknown payloads", () => {
@@ -114,9 +129,6 @@ test("ignores unknown payloads", () => {
     "2E A0 7F 00 31 00 00 E4", // unknown event
     "2E A0 04 08 34 00 00 E4", // unknown zone
     "2E A0 03 02 31 00 00 E4", // impossible mute value
-    "31 52 68 00 08 04 01 00 54 FA", // unknown zone
-    "31 52 68 01 08 04 02 00 54 FA", // impossible power value
-    "31 52 68 01 08 04 01 80 54 FA", // impossible mute value
     "2F A0 13 08 41", // a command, not something the Connect sends
   ]) assert.equal(parse(payload), null, payload);
 });
@@ -139,8 +151,8 @@ test("decodes a real recording however the bytes are split up", () => {
   }
 
   const messages = frames.map((frame) => parseMessage(payloadOf(frame)));
-  assert.equal(messages.filter((m) => m === null).length, 1); // one damaged status
-  const known = messages.filter((m) => m !== null);
+  assert.equal(messages.filter((m) => m?.type === "damaged").length, 1); // one damaged status
+  const known = messages.filter((m) => m !== null && m.type !== "damaged");
   const volumes = known.filter((m) => m.type === "volume").map((m) => m.volume);
   assert.equal(Math.max(...volumes), 34);
   const seen = known.filter((m) => m.type === "status").map((m) => m.input);

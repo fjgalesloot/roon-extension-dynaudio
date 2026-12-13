@@ -25,8 +25,10 @@ const TIMING = {
 };
 
 const RIGHT = [0x52, 0x68];
-const status = ({ unit = [0x4c, 0xd7], zone = Zone.RED, power = 1, volume = 8, muted = 0, input = Input.COAX } = {}) =>
+const single = ({ unit = [0x4c, 0xd7], zone = Zone.RED, power = 1, volume = 8, muted = 0, input = Input.COAX } = {}) =>
   buildFrame([0x31, ...unit, zone, volume, input, power, muted, 0x55, 0xfa]);
+// Both speakers report at almost the same time.
+const status = (values) => Buffer.concat([single(values), single({ ...values, unit: RIGHT })]);
 const event = (code, value = 0, zone = Zone.RED) =>
   buildFrame([0x2e, 0xa0, code, value, 0x30 | zone, 0, 0, 0xe4]);
 
@@ -109,6 +111,7 @@ async function startWithStatus(values, options) {
   await until(() => fake.socket && connect.state.connected);
   fake.send(status(values));
   await until(() => connect.state.power !== null);
+  debugs = []; // without the wait for the second speaker
 }
 
 beforeEach(async () => {
@@ -148,6 +151,67 @@ test("lets a status correct a volume event right away", async () => {
   await startWithStatus();
   fake.send(event(0x05, 8), status({ volume: 10 }));
   await until(() => connect.state.volume === 10);
+});
+
+test("does not believe a single report", async () => {
+  await startWithStatus();
+  const states = [];
+  connect.on("state", (state) => states.push(state));
+  // The first one stopped the music in real life.
+  for (const damaged of [{ power: 0, input: 2 }, { volume: 4 }, { muted: 1 }, { input: 3 }]) {
+    fake.send(single(damaged), single({ unit: RIGHT }), status());
+  }
+  await until(() => debugs.length === 4);
+  await sleep(20);
+  assert.deepEqual(states, []);
+  assert.equal(
+    debugs[0], "Waiting for a second report about power, input: 31 4C D7 01 08 02 00 00 55 FA"
+  );
+});
+
+test("a speaker with the right volume takes away the doubt", async () => {
+  // Muted, so the volume is not sent again.
+  await startWithStatus({ volume: 10, muted: 1 });
+  connect.setVolume(12);
+  await sleep(HOLD + 20);
+  const left = { volume: 12, muted: 1 };
+  const right = { unit: RIGHT, volume: 10, muted: 1 };
+  fake.send(single(right), single(left), single(right), event(0x38), event(0x01));
+  await until(() => debugs.includes("Remote: power true"));
+  assert.equal(connect.state.volume, 12);
+  fake.send(single(right));
+  await until(() => connect.state.volume === 10);
+  assert.equal(fake.received.length, 1);
+});
+
+test("believes the second report, also from the same speaker", async () => {
+  await startWithStatus();
+  fake.send(single({ power: 0, volume: 12, muted: 1, input: 3 }));
+  await sleep(20);
+  assert.equal(connect.state.power, true);
+  fake.send(single({ power: 0, volume: 12, muted: 1, input: 3 }));
+  await until(() => connect.state.power === false);
+  assert.deepEqual(connect.state, {
+    connected: true, power: false, volume: 12, muted: true, input: Input.OPTICAL,
+  });
+});
+
+test("a damaged report cannot set the wrong volume after a command", async () => {
+  await startWithStatus();
+  connect.setVolume(10);
+  await sleep(HOLD + 20);
+  fake.send(single({ volume: 5 }));
+  await until(() => fake.received.length === 2);
+  assert.deepEqual(fake.received, ["2fa0130a41", "2fa0130a41"]);
+  assert.equal(connect.state.volume, 10);
+});
+
+test("ignores impossible reports and logs their bytes as detail", async () => {
+  await startWithStatus();
+  fake.send(status({ volume: 0x8a }), status({ volume: 0x8a }), event(0x04, 0x89));
+  await until(() => debugs.length === 5);
+  assert.equal(connect.state.volume, 8);
+  assert.equal(debugs[0], "Ignored a damaged report: 31 4C D7 01 8A 04 01 00 55 FA");
 });
 
 test("ignores other zones and damaged messages", async () => {
@@ -262,14 +326,12 @@ test("sends the volume again if only one speaker changed", async () => {
   await startWithStatus();
   connect.setVolume(10);
   await sleep(HOLD + 20);
-  fake.send(status({ volume: 10 }), status({ unit: RIGHT, volume: 8 }));
+  fake.send(single({ volume: 10 }), single({ unit: RIGHT, volume: 8 }));
   await until(() => fake.received.length === 2);
   assert.equal(connect.state.volume, 10);
 
   await sleep(HOLD + 20);
-  for (let i = 0; i < 2; i++) {
-    fake.send(status({ volume: 10 }), status({ unit: RIGHT, volume: 10 }));
-  }
+  fake.send(status({ volume: 10 }), status({ volume: 10 }));
   await sleep(40);
   // Both confirmed it, so this is a new change and not a lost command.
   fake.send(status({ volume: 6 }));
@@ -303,9 +365,9 @@ test("logs an unchanged report after a command", async () => {
   await startWithStatus();
   connect.setVolume(9);
   fake.send(status(), status());
-  await until(() => logs.filter((line) => line.startsWith("Speaker")).length === 2);
+  await until(() => logs.filter((line) => line.startsWith("Speaker")).length === 4);
   await sleep(20);
-  assert.equal(logs.filter((line) => line.startsWith("Speaker")).length, 2);
+  assert.equal(logs.filter((line) => line.startsWith("Speaker")).length, 4);
 });
 
 test("sends standby again if it was ignored while switching on", async () => {
@@ -361,7 +423,8 @@ test("logs what each speaker reports, but only changes", async () => {
   await startWithStatus();
   fake.send(status(), status({ volume: 9 }), status({ volume: 9 }));
   await until(() => connect.state.volume === 9);
-  assert.deepEqual(logs.filter((line) => line.startsWith("Speaker")), [
+  await sleep(20);
+  assert.deepEqual(logs.filter((line) => line.startsWith("Speaker L")), [
     "Speaker L reports power true, volume 8, muted false, input 4",
     "Speaker L reports power true, volume 9, muted false, input 4",
   ]);
