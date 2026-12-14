@@ -61,23 +61,25 @@ class FakeServer {
       const id = /Request-Id: (\d+)/.exec(text)[1];
       this.received.push(first);
       if (first.endsWith("registry:1/info")) {
-        this.send("COMPLETE Success", id, { core_id: this.id });
+        this.send("COMPLETE Success", id, { core_id: this.id }, socket);
       } else if (first.endsWith("registry:1/register")) {
         this.tokens.push(JSON.parse(text.slice(text.indexOf("{"))).token);
         this.send("CONTINUE Registered", id, {
           core_id: this.id, display_name: this.id, token: `token of ${this.id}`,
           provided_services: [],
-        });
+        }, socket);
       }
     });
   }
 
-  send(line, id, body) {
+  // Answers have to go to the connection that asked: the library closes a
+  // connection that gets an answer to a question it did not ask.
+  send(line, id, body, socket = this.socket) {
     let message = `MOO/1 ${line}\nRequest-Id: ${id}\n`;
-    if (body === undefined) return this.socket.send(Buffer.from(`${message}\n`));
+    if (body === undefined) return socket.send(Buffer.from(`${message}\n`));
     const json = JSON.stringify(body);
     message += `Content-Length: ${Buffer.byteLength(json)}\nContent-Type: application/json\n\n`;
-    this.socket.send(Buffer.from(message + json));
+    socket.send(Buffer.from(message + json));
   }
 
   stop() {
@@ -229,6 +231,7 @@ test("limits the number of connections", async () => {
   await until(() => server.connections === MAX_CONNECTIONS);
   await sleep(50);
   assert.equal(server.connections, MAX_CONNECTIONS);
+  assert.equal(server.closed, 0);
 
   server.socket.close();
   await until(() => server.closed === 1);
