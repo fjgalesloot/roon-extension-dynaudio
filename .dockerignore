@@ -1,2 +1,10 @@
+.git
+.github
 node_modules
 npm-debug.log
+config
+config.json
+docs
+test
+tools
+.env*

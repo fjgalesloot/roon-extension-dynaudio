@@ -1,0 +1,40 @@
+services:
+  roon-extension-dynaudio:
+    build:
+      context: .
+      args:
+        # Set COMMIT to see in Roon which build is running, see the readme.
+        COMMIT: ${COMMIT:-}
+    # Tag defaults to "latest"; set TAG to the git branch to tag a build, e.g.
+    #   TAG=$(git rev-parse --abbrev-ref HEAD | tr '/' '-') docker compose build
+    # (docker tags cannot contain "/", hence the tr)
+    image: ghcr.io/fjgalesloot/roon-extension-dynaudio:${TAG:-latest}
+    container_name: roon-extension-dynaudio
+    # Roon discovers extensions over UDP broadcast, which does not reach a
+    # container on the default bridge network.
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      # IP address of your Roon server. Recommended, see "Security" in the readme.
+      ROON_HOST: ${ROON_HOST:-}
+    # Only allow what the extension needs. The capabilities are for the start,
+    # which takes over the config directory and then gives up root rights.
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    volumes:
+      # Persists the Roon pairing and the extension settings (config.json).
+      - config:/usr/src/app/config
+volumes:
+  config:

@@ -1,15 +1,22 @@
 {
     "name": "roon-extension-dynaudio",
-    "version": "1.0.0",
+    "version": "3.0.0",
     "description": "Roon Dynaudio Volume Control",
     "main": "app.js",
-    "author": "Ivo Naepflin",
+    "scripts": {
+        "test": "node --test"
+    },
+    "author": "Floris Jan Galesloot",
+    "contributors": [
+        "Ivo Naepflin (original author)"
+    ],
+    "repository": "github:fjgalesloot/roon-extension-dynaudio",
     "license": "Apache-2.0",
     "dependencies": {
-        "generic-pool": "^3.7.1",
         "node-roon-api": "github:roonlabs/node-roon-api",
         "node-roon-api-settings": "github:roonlabs/node-roon-api-settings",
         "node-roon-api-source-control": "github:roonlabs/node-roon-api-source-control",
-        "node-roon-api-volume-control": "github:roonlabs/node-roon-api-volume-control"
+        "node-roon-api-volume-control": "github:roonlabs/node-roon-api-volume-control",
+        "ws": "^8.23.2"
     }
 }
